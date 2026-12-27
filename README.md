@@ -3,9 +3,11 @@
 <!-- sl-downloads -->
 ## Download latest version · v1.0.1
 
-**[PC · Windows x64 (ZIP)](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.1/Slendytubbies-1-Classic-PS3-v1.0.1-Win64.zip)**  |  **[PS3 · Signed PKG v1.0.0](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.0/Slendytubbies-1-Classic-PS3-v1.0.0-Unity-PS3_SIGNED.pkg)** (previous version)
+**[PC · Windows x64 (ZIP)](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.1/Slendytubbies-1-Classic-PS3-v1.0.1-Win64.zip)**  |  **[PS3 · Signed PKG](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.1/Slendytubbies-1-Classic-PS3-v1.0.1-Unity-PS3_SIGNED.pkg)**  |  **[PS3 · Optimized signed PKG](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.1/Slendytubbies-1-Classic-PS3-v1.0.1-Unity-PS3-Optimized_SIGNED.pkg)**
 
-The signed PKG for v1.0.1 is pending. For online play, use the same edition and version on both devices.
+Install **one** PS3 variant. Standard and Optimized share the same title ID. Optimized caps tree distance at 82 units, billboard distance at 37, ground detail distance at 25 and ground detail density at 46%. It uses 10 fog layers instead of 16.
+
+The original signed downloads still report 01.00 in XMB. A signed build with the new controls and contact detection is pending.
 
 [All release files](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/latest) · [Changelog](CHANGELOG.md)
 <!-- /sl-downloads -->
