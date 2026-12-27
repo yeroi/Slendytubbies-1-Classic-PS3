@@ -40,6 +40,8 @@ public class ConsoleMenu : MonoBehaviour
         if(current) return; Player.ShowBeams=PlayerPrefs.GetInt("ShowOtherBeams",1)!=0;
         rangeIndex=Mathf.Clamp(PlayerPrefs.GetInt("NameRangeIndex",3),0,ranges.Length-1);
         brightness=Mathf.Clamp(PlayerPrefs.GetInt("WorldBrightness",120),50,200);
+        ConsolePad.Sensitivity=Mathf.Clamp(PlayerPrefs.GetFloat("LookScale",1f),.4f,2f);
+        ConsolePad.Invert=PlayerPrefs.GetInt("LookInvert",0)!=0;
 #if UNITY_PS3 && !UNITY_EDITOR
         Optimized=Resources.Load<TextAsset>("SL1Optimized")!=null;
 #endif
@@ -309,8 +311,8 @@ public class ConsoleMenu : MonoBehaviour
         }
         if(index==OptionsCount()-2){Player.ToggleBeams();return;}
         switch(index){
-        case 0:ConsolePad.Sensitivity=amount==0?1:Mathf.Clamp(ConsolePad.Sensitivity+amount*.1f,.4f,2f);break;
-        case 1:ConsolePad.Invert=!ConsolePad.Invert;break;
+        case 0:ConsolePad.Sensitivity=amount==0?1:Mathf.Clamp(ConsolePad.Sensitivity+amount*.1f,.4f,2f);PlayerPrefs.SetFloat("LookScale",ConsolePad.Sensitivity);break;
+        case 1:ConsolePad.Invert=!ConsolePad.Invert;PlayerPrefs.SetInt("LookInvert",ConsolePad.Invert?1:0);break;
         case 2:ConsolePad.FieldOfView=amount==0?ConsolePad.DefaultFov:Mathf.Clamp(ConsolePad.FieldOfView+amount*5,55,85);break;
         case 3:AudioListener.volume=amount==0?1:Mathf.Clamp01(AudioListener.volume+amount*.1f);break;
 #if !UNITY_PS3 || UNITY_EDITOR

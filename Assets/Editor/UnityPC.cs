@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 public static class UnityPC{
  public static void Build(){
+   PlayerSettings.bundleVersion="1.0.1";
    SL1TerrainBuild.ApplyTarget();
    var scenes=EditorBuildSettings.scenes.Where(x=>x.enabled).Select(x=>x.path).ToArray();
    string id=new DirectoryInfo(Directory.GetCurrentDirectory()).Name;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1-r2 · 2026-12-27
+
+- Mouse look now respects the sensitivity slider and vertical inversion. Settings persist between sessions.
+- Seeing the enemy at a distance no longer triggers a catch. A capture requires a sustained close approach with an unobstructed path. Switching targets resets contact time.
+- Windows now displays 1.0.1. The revised PS3 exports use 01.01 and include v1.0.1 in the title. They keep the same Photon channel.
+- Use matching revisions, especially on the host. The original signed packages predate these gameplay fixes.
+
 ## 1.0.1 · 2026-12-27
 
 - Single-player custards now count in Day, Dusk and Night. Escape opens pause, and caught multiplayer players can respawn in the same room.

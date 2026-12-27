@@ -61,8 +61,8 @@ public class MouseLook : MonoBehaviour {
             if(Time.deltaTime<=0)return;
             Vector2 change=ConsolePad.Look;
 #if !UNITY_PS3 || UNITY_EDITOR
-            change.x+=Input.GetAxis("Mouse X")*sensitivityX;
-            change.y+=Input.GetAxis("Mouse Y")*mousePitch;
+            change.x+=ConsolePad.MouseX*sensitivityX;
+            change.y+=ConsolePad.MouseY*mousePitch;
 #endif
             ApplyPlayerLook(change);
             return;
@@ -70,20 +70,20 @@ public class MouseLook : MonoBehaviour {
 
         if (axes == RotationAxes.MouseXAndY)
 		{
-			float rotationX = transform.localEulerAngles.y + (Input.GetAxis("Mouse X") * sensitivityX + ConsolePad.Pan);
+			float rotationX = transform.localEulerAngles.y + (ConsolePad.MouseX * sensitivityX + ConsolePad.Pan);
 			
-			rotationY += (Input.GetAxis("Mouse Y") * sensitivityY + ConsolePad.Tilt);
+			rotationY += (ConsolePad.MouseY * sensitivityY + ConsolePad.Tilt);
 			rotationY = Mathf.Clamp (rotationY, minimumY, maximumY);
 			
 			transform.localEulerAngles = new Vector3(-rotationY, rotationX, 0);
 		}
 		else if (axes == RotationAxes.MouseX)
 		{
-			transform.Rotate(0, (Input.GetAxis("Mouse X") * sensitivityX + ConsolePad.Pan), 0);
+			transform.Rotate(0, (ConsolePad.MouseX * sensitivityX + ConsolePad.Pan), 0);
 		}
 		else
 		{
-			rotationY += (Input.GetAxis("Mouse Y") * sensitivityY + ConsolePad.Tilt);
+			rotationY += (ConsolePad.MouseY * sensitivityY + ConsolePad.Tilt);
 			rotationY = Mathf.Clamp (rotationY, minimumY, maximumY);
 			
 			transform.localEulerAngles = new Vector3(-rotationY, transform.localEulerAngles.y, 0);

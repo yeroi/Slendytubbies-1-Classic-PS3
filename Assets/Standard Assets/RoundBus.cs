@@ -1,5 +1,16 @@
 ﻿using UnityEngine;
 public static class RoundBus {
+    // Sight drives the scare effect. A catch requires an uninterrupted close approach.
+    public static bool InReach(Vector3 delta){
+        return Mathf.Abs(delta.y)<=1.5f && delta.x*delta.x+delta.z*delta.z<=1.35f*1.35f;
+    }
+    public static bool CanReach(Transform enemy,Transform player){
+        if(!enemy||!player||player.root==enemy.root||!InReach(player.position-enemy.position))return false;
+        Vector3 height=Vector3.up*.45f;
+        RaycastHit hit;
+        if(!Physics.Linecast(enemy.position+height,player.position+height,out hit,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))return true;
+        return hit.transform.root==player.root;
+    }
     public static System.Action<GameObject> Collect,Lan;
     public static bool LocalSession {get{return Lan!=null;}}
     public static void LocalPickup(GameObject item){if(Lan!=null)Lan(item);}

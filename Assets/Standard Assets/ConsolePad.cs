@@ -6,6 +6,11 @@ public static class ConsolePad
     public static bool Blocked, MenuBusy;
     public static int MenuFrame=-1;
     public static float Sensitivity = 1;
+    public static float ScaleMouse(float axis,bool vertical){
+        return Blocked?0:axis*Sensitivity*(vertical&&Invert?-1:1);
+    }
+    public static float MouseX { get{return ScaleMouse(Input.GetAxis("Mouse X"),false);} }
+    public static float MouseY { get{return ScaleMouse(Input.GetAxis("Mouse Y"),true);} }
     public static bool Invert;
     public const int DefaultFov=65;
     public static int FieldOfView=DefaultFov;

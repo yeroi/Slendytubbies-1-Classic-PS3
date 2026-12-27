@@ -61,9 +61,12 @@ private function SetFace(tex : Texture)
         faceRenderer.materials[faceIndex].mainTexture = tex;
 }
 
+private var contactTarget : Transform;
+private var lastContact : int = -2;
 function Update()
 {
-    if (Network.isClient) return;
+    if (Network.isClient || Time.deltaTime <= 0.0) return;
+
     if (RoundBus.Active || Network.isServer) {
         thePlayer = RoundBus.Nearest(transform.position);
         if (!thePlayer) return;
@@ -72,53 +75,22 @@ function Update()
         if (!playerObject) return;
         thePlayer = playerObject.transform.root;
     }
-    // Movement : check if out-of-view, then move
-    CheckIfOffScreen();
-
-    // if is Off Screen, move
-    if ( isOffScreen )
-    {
-       MoveEnemy();
+    var touching : boolean = RoundBus.CanReach(transform, thePlayer);
+    if (!touching || thePlayer != contactTarget || Time.frameCount != lastContact+1) health=100.0;
+    if (touching) {
+        contactTarget=thePlayer;
+        lastContact=Time.frameCount;
     }
-    else
-    {
-       // check if Player is seen
-       CheckIfVisible();
-
-       if ( isVisible )
-       {
-         // deduct health
-         DeductHealth();
-
-         // stop moving
-         StopEnemy();
-         
-       }
-       else
-       {
-         // check max range
-         CheckMaxVisibleRange();
-
-         // if far away then move, else stop
-         if ( !isInRange )
-         {
-          MoveEnemy();
-         }
-         else
-         {
-          StopEnemy();
-          
-         }
-       }
-    }
-
+    if (!touching) return;
+    DeductHealth();
+    StopEnemy();
 }
-
 
 function DeductHealth() 
 {
     // deduct health
-    health -= damage * Time.deltaTime;
+    if (lastContact == Time.frameCount)
+        health -= 300.0 * Mathf.Min(0.08,Time.deltaTime);
     SetFace(replacementTex);
     
     if (GetComponent.<AudioSource>() && nearbyaudio && !GetComponent.<AudioSource>().isPlaying){
@@ -127,7 +99,7 @@ function DeductHealth()
     }
     
     // check if no health left
-    if ( health <= 0.0 )
+    if ( health <= 0.0 && lastContact == Time.frameCount && RoundBus.CanReach(transform,thePlayer) )
     {
     if (RoundBus.Active || Network.isServer || Network.isClient) {
         if (!Network.isClient) RoundBus.CatchPlayer(thePlayer);

@@ -6,8 +6,8 @@ var rotationY = 0.0;
  
 function Update ()
 {
-	rotationX += Input.GetAxis("Mouse X")*lookSpeed + ConsolePad.Pan;
-	rotationY += Input.GetAxis("Mouse Y")*lookSpeed + ConsolePad.Tilt;
+	rotationX += ConsolePad.MouseX*lookSpeed + ConsolePad.Pan;
+	rotationY += ConsolePad.MouseY*lookSpeed + ConsolePad.Tilt;
 	rotationY = Mathf.Clamp (rotationY, -90, 90);
  
 	transform.localRotation = Quaternion.AngleAxis(rotationX, Vector3.up);

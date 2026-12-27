@@ -8,6 +8,7 @@ public static class ClassicBuild
 {
     public static void PS3()
     {
+ PlayerSettings.bundleVersion="1.0.1";
         VisualSound.Ensure();
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.PS3)
             throw new InvalidOperationException("Selecciona PS3 antes de exportar.");
