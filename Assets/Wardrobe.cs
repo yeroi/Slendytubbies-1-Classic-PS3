@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 public sealed class Wardrobe {
     GameObject stage,model;
     int row;
@@ -38,7 +38,13 @@ public sealed class Wardrobe {
         row=ConsolePad.Wrap(row+ConsolePad.Y,9);
         if(ConsolePad.X!=0&&row!=8)Change(ConsolePad.X);
         else if(ConsolePad.Accept)Change(1);
-        if(Active&&model)model.transform.Rotate(0,ConsolePad.Pan*110*Mathf.Min(Time.unscaledDeltaTime,.05f),0);
+        if(Active&&model){
+            float turn=ConsolePad.Pan*110*Mathf.Min(Time.unscaledDeltaTime,.05f);
+#if UNITY_STANDALONE || UNITY_EDITOR
+            if(Input.GetMouseButton(0)&&Input.mousePosition.x>Screen.width*.56f)turn-=Input.GetAxis("Mouse X")*5;
+#endif
+            model.transform.Rotate(0,turn,0);
+        }
     }
     static void Box(float x,float y,float w,float h,Color c){
         GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
@@ -75,7 +81,7 @@ public sealed class Wardrobe {
                 if(row<8&&BetaSkin.Limits[row]==16&&BetaSkin.values[row]==i)Box(x-3,462,29,25,Color.white);
                 Box(x,465,23,19,BetaSkin.Palette[i]);
                 if(row<8&&BetaSkin.Limits[row]==16&&Event.current.type==EventType.MouseDown&&new Rect(x,465,23,19).Contains(Event.current.mousePosition)){
-                    Change(i-BetaSkin.values[row]);Event.current.Use();
+                    BetaSkin.ChooseColor(row,i);BetaSkin.Apply(model,BetaSkin.Code,null,true);Event.current.Use();
                 }
             }
             DS3Hints.Row(new Rect(49,473,416,36),"Cross:CHANGE|Circle:BACK|Dpad:MOVE",21,text.font,false);

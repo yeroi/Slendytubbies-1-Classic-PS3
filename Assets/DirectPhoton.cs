@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
@@ -48,7 +48,7 @@ public sealed class DirectPhoton : IPhotonPeerListener {
     const byte Auth=230,Lobby=229,Create=227,Join=226,Raise=253,SetProps=252;
     const byte Launch=10,Profile=16;
     float nextProfile;
-    public const string Version="sl1-ps3-02";
+    public const string Version="sl1-classic-101";
     enum Server {Name,Master,Game}
     Server server;
     // A previous peer can still report Disconnect while Service is dispatching
@@ -73,7 +73,19 @@ public sealed class DirectPhoton : IPhotonPeerListener {
     }
     string appId,roomKey,code;
     object token;
-    bool creating,starting;
+    bool creating,starting,sealedRoom;
+    public bool LateJoin {get;private set;}
+    public bool CanManage {get{return Host && !sealedRoom && Room!=null && (State==Phase.Room||State==Phase.Playing);}}
+    public void ToggleLateJoin(){
+        if(!CanManage||starting)return;
+        bool next=!LateJoin;
+        if(State==Phase.Playing){
+            Table flags=new Table();flags[(byte)253]=next;flags[(byte)254]=next&&!Room.Hidden;
+            Args args=new Args();args[251]=flags;args[250]=true;
+            if(!Send(SetProps,args,true,true)){Message="Could not change late join.";return;}
+        }
+        LateJoin=next;
+    }
     float deadline;
     public static string Key(string code,string password){
         if(password.Length==0)return "S1-"+code;
@@ -104,7 +116,7 @@ public sealed class DirectPhoton : IPhotonPeerListener {
     public void Connect(string id){
         Close();
         Channel=UsbOptions.Channel(Version,id);
-        SetAlias(PlayerPrefs.GetString("BetaDisplayName",""));
+        LocalName=SL1Profile.DisplayName();
         if(string.IsNullOrEmpty(id)){Message="Missing App ID. Check SL1.CFG and choose Read ID.";return;}
         appId=id;useTcp=tryTcp=false;State=Phase.Connecting;
         Link(Server.Name,"ns.photonengine.io:5058");
@@ -136,9 +148,11 @@ public sealed class DirectPhoton : IPhotonPeerListener {
     }
     public void Tick(){
         if(peer==null)return;
-        if(State==Phase.Lobby && SL1Profile.IsGuest(LocalName) && Time.realtimeSinceStartup>=checkNameAt){
+        if((State==Phase.Connecting || State==Phase.Lobby || State==Phase.Room || State==Phase.Playing) && (SL1Profile.IsGuest(LocalName)||SL1Profile.Source=="Config") && Time.realtimeSinceStartup>=checkNameAt){
             checkNameAt=Time.realtimeSinceStartup+4;
             LocalName=SL1Profile.DisplayName();
+            if(Actor>0)names[Actor]=LocalName;
+            if(State==Phase.Room)Event(Profile,new object[]{BetaSkin.Code,LocalName},true);
         }
         var current=peer;
         try{current.Service();}catch(Exception e){if(peer==current)Fail("Transport error / "+e.GetType().Name);}
@@ -183,6 +197,7 @@ public sealed class DirectPhoton : IPhotonPeerListener {
     static bool Is(object field,bool v){return field is bool && (bool)field==v;}
     public void Make(string name,int level,int capacity,bool hidden,string password,int minutes,int goal){
         if(State!=Phase.Lobby||level<1||level>6||capacity<2||capacity>8||Clean(name)=="")return;
+        sealedRoom=false;LateJoin=true;
         Room=new Listing{Name=Clean(name),Level=level,Capacity=capacity,Minutes=minutes,Goal=goal,Hidden=hidden||password!="",Code=NewCode(),Count=1};
         code=Room.Code;roomKey=Key(code,password);creating=true;Enter();
     }
@@ -245,6 +260,8 @@ public sealed class DirectPhoton : IPhotonPeerListener {
             Table details=Value(p,249) as Table;
             if(details!=null)foreach(object player in details.Keys){Add(Number(player));ReadName(Number(player),details[player] as Table);}
             State=Phase.Room;deadline=0;Message="In room";
+            // Returning from Game Server includes the current room properties.
+            if(!creating && Is(Field(Value(p,248) as Table,"live"),true))Begin();
         }
     }
     void Add(int id){if(id>0&&!Actors.Contains(id))Actors.Add(id);}
@@ -288,7 +305,12 @@ public sealed class DirectPhoton : IPhotonPeerListener {
         }
         if(State!=Phase.Room&&State!=Phase.Playing)return;
         int sender=Number(Value(p,254));
-        if(ev.Code==255){Add(sender);ReadName(sender,Value(p,249) as Table);return;}
+        if(ev.Code==255){
+            Add(sender);ReadName(sender,Value(p,249) as Table);
+            // Cover clients that entered while the host was starting the level.
+            if(Host && State==Phase.Playing && sender!=Actor)Event(Launch,Room.Level,true);
+            return;
+        }
         if(ev.Code==253){
             int target=Number(Value(p,253));
             if(target>0&&Actors.Contains(target)&&(sender==target||sender==0))ReadName(target,Value(p,251) as Table);
@@ -302,7 +324,7 @@ public sealed class DirectPhoton : IPhotonPeerListener {
         }
         if(sender<=0||sender==Actor)return;
         object data=Value(p,245);
-        if(ev.Code==Profile&&State==Phase.Playing&&Actors.Contains(sender)){
+        if(ev.Code==Profile&&Actors.Contains(sender)){
             object[] fields=data as object[];
             if(fields!=null&&fields.Length==2&&fields[0] is int&&SL1Profile.Valid(fields[1] as string)){
                 int code=(int)fields[0];if(code>=0&&code<BetaSkin.CodeLimit){
@@ -319,17 +341,22 @@ public sealed class DirectPhoton : IPhotonPeerListener {
         Args args=new Args();args[244]=type;args[245]=data;
         return Send(Raise,args,reliable,false);
     }
+    public void SealRoom(){
+        if(!Host||State!=Phase.Playing)return;
+        sealedRoom=true;LateJoin=false;
+        Table props=new Table();props[(byte)253]=false;props[(byte)254]=false;
+        Args p=new Args();p[251]=props;p[250]=true;
+        Send(SetProps,p,true,true);
+    }
     public void StartRound(){
         if(!Host||State!=Phase.Room||starting)return;
-        if(Actors.Count<2){Message="Wait for another player.";return;}
-        Table change=new Table();change[(byte)253]=false;change[(byte)254]=false;
+        Table change=new Table();change["live"]=true;
+        change[(byte)253]=LateJoin;change[(byte)254]=LateJoin&&!Room.Hidden;
         Args p=new Args();p[251]=change;p[250]=true;
-        starting=true;deadline=Time.realtimeSinceStartup+10;
+        starting=true;
         if(!Send(SetProps,p,true,true)||!Event(Launch,Room.Level,true)){
-            starting=false;deadline=0;Message="Could not start. Press Square again.";return;
+            starting=false;Message="Could not start. Try again.";return;
         }
-        // The two reliable operations are ordered on channel 0. Some servers
-        // signal a properties change by event only, without an operation response.
         Begin();
     }
     void Begin(){

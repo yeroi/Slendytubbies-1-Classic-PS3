@@ -17,6 +17,11 @@ public sealed class BetaAppearance: MonoBehaviour {
         Material mat=new Material(shader);created.Add(mat);
         if(face&&mat.HasProperty("_Hood"))mat.SetColor("_Hood",color);
         else mat.color=face?Color.white:color;
+        if(face){
+            float exposure=preview?.93f:.74f;
+            if(mat.HasProperty("_Exposure"))mat.SetFloat("_Exposure",exposure);
+            else if(mat.HasProperty("_Color"))mat.color=new Color(exposure,exposure,exposure,1);
+        }
         if(tex)mat.mainTexture=tex;
         return mat;
     }
@@ -31,11 +36,41 @@ public sealed class BetaAppearance: MonoBehaviour {
         if(originalHat)originalHat.enabled=useOriginal&&show;
         if(hat&&hat.activeSelf!=show)hat.SetActive(show);
     }
-    void Part(PrimitiveType type,Vector3 pos,Vector3 scale,Material material){
+    Transform Part(PrimitiveType type,Vector3 pos,Vector3 scale,Material material){
         var go=GameObject.CreatePrimitive(type);
         var col=go.GetComponent<Collider>();if(col){col.enabled=false;Destroy(col);}
         go.transform.SetParent(hat.transform,false);go.transform.localPosition=pos;go.transform.localScale=scale;
-        go.GetComponent<Renderer>().sharedMaterial=material;go.layer=hat.layer;
+        go.GetComponent<Renderer>().sharedMaterial=material;go.layer=hat.layer;return go.transform;
+    }
+    void Segment(Vector3 a,Vector3 b,Material fabric){
+        Vector3 axis=b-a;
+        var link=Part(PrimitiveType.Cylinder,(a+b)*.5f,new Vector3(.024f,axis.magnitude*.5f,.024f),fabric);
+        link.localRotation=Quaternion.FromToRotation(Vector3.up,axis);
+    }
+    void Antenna(int shape,Material fabric){
+        var points=new List<Vector3>();
+        points.Add(new Vector3(0,-.038f,0));
+        if(shape==5){
+            points.Add(new Vector3(0,.044f,0));points.Add(new Vector3(-.085f,.169f,0));
+            points.Add(new Vector3(.085f,.169f,0));points.Add(points[1]);
+        }else if(shape==6)points.Add(new Vector3(-.022f,.186f,0));
+        else if(shape==7){
+            points.Add(new Vector3(0,.043f,0));
+            for(int i=0;i<=12;i++){
+                float angle=-Mathf.PI*.5f+i*.41f;
+                float r=.074f-i*.0034f;
+                points.Add(new Vector3(r*Mathf.Cos(angle),.130f+r*Mathf.Sin(angle),0));
+            }
+        }else{
+            for(int i=0;i<=16;i++){
+                float angle=i*Mathf.PI/8;
+                points.Add(new Vector3(.066f*Mathf.Sin(angle),.116f-.066f*Mathf.Cos(angle),0));
+            }
+        }
+        for(int i=1;i<points.Count;i++){
+            Segment(points[i-1],points[i],fabric);
+            Part(PrimitiveType.Sphere,points[i],Vector3.one*.024f,fabric);
+        }
     }
     public void Configure(int code,string display,bool demo){
         alias=display;preview=demo;
@@ -77,10 +112,13 @@ public sealed class BetaAppearance: MonoBehaviour {
             }
             r.sharedMaterials=materials;
         }
-        if(s[3]>=1&&s[3]<=3){
+        if(s[3]>=1&&s[3]!=4){
             hat=new GameObject("Accesorio");hat.SetActive(visible);hat.layer=preview?29:30;
             hat.transform.SetParent(rig,false);hat.transform.localPosition=new Vector3(-.011f,.827f,.067f);
+            foreach(var joint in rig.GetComponentsInChildren<Transform>(true))
+                if(joint.name=="Bip001 Head"){hat.transform.SetParent(joint,true);break;}
             var cloth=Mat(BetaSkin.Palette[s[4]],null,false);
+            if(s[3]>=5){Antenna(s[3],cloth);return;}
             var trim=Mat(new Color(.105f,.07f,.09f),null,false);
             if(s[3]==1){
                 Part(PrimitiveType.Cylinder,Vector3.zero,new Vector3(.255f,.008f,.24f),cloth);
@@ -100,7 +138,8 @@ public sealed class BetaAppearance: MonoBehaviour {
         Camera c=Player.View;if(!c||!c.enabled)return;
         Vector3 p=transform.position+Vector3.up*1.62f;
         Vector3 screen=c.WorldToScreenPoint(p);
-        if(screen.z<.3f||screen.z>32||Physics.Linecast(c.transform.position,p,1,QueryTriggerInteraction.Ignore))return;
+        int range=ConsoleMenu.NameRange;
+        if(screen.z<.3f||(range>0&&(transform.position-c.transform.position).sqrMagnitude>range*range)||Physics.Linecast(c.transform.position,p,1,QueryTriggerInteraction.Ignore))return;
         if(font==null){font=new GUIStyle(GUI.skin.label);font.font=Resources.Load<Font>("ST3Lobby/LD SLENDER");font.alignment=TextAnchor.MiddleCenter;font.richText=false;}
         font.fontSize=Mathf.RoundToInt(Mathf.Clamp(Screen.height/30f,18,42));
         Rect r=new Rect(screen.x-170,Screen.height-screen.y-38,340,56);

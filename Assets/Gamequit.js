@@ -7,7 +7,3 @@ static function SyncListeners() {
         if (cam) listener.enabled = cam.enabled;
     }
 }
-
-    function Update() {
-       if (Input.GetKeyDown("escape") && !ConsolePad.MenuBusy && ConsolePad.MenuFrame != Time.frameCount) Application.Quit();
-    }

@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System;
 using System.Collections.Generic;
 
@@ -55,7 +55,7 @@ public class PhotonRound : MonoBehaviour {
     }
     void RemovePlayer(int id){
         Remote r;if(avatars.TryGetValue(id,out r)){Destroy(r.Root);avatars.Remove(id);}
-        if(versus&&cloud.Host&&cloud.Actors.Count==1)Finish(false);
+
     }
     void CatchPlayer(Transform target){
         if(!cloud.Host||finished||!Local)return;
@@ -66,7 +66,7 @@ public class PhotonRound : MonoBehaviour {
     void Finish(bool victory){
         if(finished)return;
         finished=true;won=victory;exit=Time.realtimeSinceStartup+4;
-        if(cloud.Host)cloud.Event(Outcome,victory,true);
+        if(cloud.Host){cloud.SealRoom();cloud.Event(Outcome,victory,true);}
     }
     void Collect(GameObject item){
         if(finished||!Local||(versus&&cloud.Host))return;

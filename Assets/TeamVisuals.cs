@@ -13,7 +13,7 @@ public sealed class TeamVisuals : MonoBehaviour {
             GameObject go=new GameObject("Teammate beam");
             go.transform.SetParent(transform,false);
             beam=go.AddComponent<Light>(); beam.type=LightType.Spot;
-            beam.shadows=LightShadows.None; beam.intensity=1.15f;beam.range=27;beam.spotAngle=47;
+            beam.shadows=LightShadows.None; beam.intensity=.69f;beam.range=27;beam.spotAngle=47;
             beam.renderMode=LightRenderMode.ForcePixel;beam.enabled=false;
             go.transform.rotation=rotation;
         }

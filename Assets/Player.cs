@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 
 public class Player : MonoBehaviour
@@ -13,6 +13,7 @@ public class Player : MonoBehaviour
         BetaSkin.Apply(gameObject,code,SL1Profile.Valid(alias)?alias:"Guest",false);
     }
     Light lamp;
+    float beamPower;
     AudioSource lampSource;
     AudioClip lampSound;
     Vector3 eyes;
@@ -88,15 +89,13 @@ public class Player : MonoBehaviour
             b.enabled=false;
         }
         player.ApplySky();
-#if UNITY_PS3 && !UNITY_EDITOR
         if(!view.GetComponent<SL1Mist>())view.gameObject.AddComponent<SL1Mist>();
-#endif
         foreach(var light in actor.GetComponentsInChildren<Light>(true)){
             if(light.type==LightType.Spot && light.transform.IsChildOf(view.transform)){
                 if(player.lamp){light.enabled=false;continue;}
                 player.lamp=light;
                 // Keep the original cookie, limit overexposure on the terrain.
-                light.intensity=Mathf.Clamp(light.intensity,.8f,1.32f);
+                player.beamPower=light.intensity=Mathf.Clamp(light.intensity*.78f,.62f,.96f);
                 light.spotAngle=Mathf.Clamp(light.spotAngle,38f,55f);
                 light.range=Mathf.Clamp(light.range,20f,34f);
                 light.shadows=LightShadows.None;
@@ -170,6 +169,14 @@ public class Player : MonoBehaviour
                 if(Physics.Raycast(t.position,t.forward,out target,lamp.range+distance,~(1<<30),QueryTriggerInteraction.Ignore)&&target.distance>distance+.5f)
                     aim=(target.point-pivot).normalized;
             }
+            // Soften the hot spot on nearby trunks and players without reducing range.
+            if(lamp.enabled){
+                RaycastHit surface;
+                float scale=1f;
+                if(Physics.Raycast(pivot,aim,out surface,4f,~(1<<30),QueryTriggerInteraction.Ignore))
+                    scale=Mathf.SmoothStep(.58f,1f,Mathf.InverseLerp(.6f,4f,surface.distance));
+                lamp.intensity=Mathf.MoveTowards(lamp.intensity,beamPower*scale*ConsoleMenu.LightScale,Time.unscaledDeltaTime*3.5f);
+            }
             lamp.transform.position=pivot+aim*.08f;
             lamp.transform.rotation=Quaternion.LookRotation(aim,t.up);
             SendBeam();
@@ -194,7 +201,8 @@ public class Player : MonoBehaviour
         if(!item||!item.activeSelf||returning>Time.time)return;
         int n=System.Array.IndexOf(pickups,item);if(n<0)return;
         if(Network.isServer){
-            if(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex<=3)UpdateCounter(bits|(1<<n));
+            int scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex;
+            if(scene<=3||(scene>=7&&scene<=9))UpdateCounter(bits|(1<<n));
         }else GetComponent<NetworkView>().RPC("RequestCustard",RPCMode.Server,n);
     }
     [RPC] void RequestCustard(int n,NetworkMessageInfo info){
@@ -228,6 +236,7 @@ public class Player : MonoBehaviour
         if(complete>0&&Time.time>=complete){complete=0;ConsoleMenu.Leave();}
     }
     Vector3 home;
+    Texture2D captured;
     float returning;
     void CaughtHere(){
         if(!Network.isServer)return;
@@ -240,6 +249,7 @@ public class Player : MonoBehaviour
     }
     public void Revive(){
         if(!localView||returning>Time.time)return;
+        if(!captured)captured=Resources.Load<Texture2D>("Perfil/Caught");
         returning=Time.time+2.5f;
         StartCoroutine(ReturnToSpawn());
     }
@@ -270,9 +280,19 @@ public class Player : MonoBehaviour
             if(complete>0)GUI.Box(new Rect(Screen.width/2-145,Screen.height/2-24,290,48),"All custards collected");
         }
         if(returning<=Time.time||!localView)return;
-        var color=GUI.color;GUI.color=new Color(.14f,.02f,.025f,.8f);
-        GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);
-        GUI.color=color;GUI.Box(new Rect(Screen.width/2-140,Screen.height/2-22,280,44),"Caught!   Respawning in "+Mathf.CeilToInt(returning-Time.time));
+        if(ConsolePad.MenuBusy)return;
+        var color=GUI.color;GUI.depth=-50;
+        float left=returning-Time.time;
+        GUI.color=new Color(0,0,0,Mathf.Clamp01(left*2.7f)*.92f);
+        Rect full=new Rect(0,0,Screen.width,Screen.height);
+        GUI.DrawTexture(full,Texture2D.whiteTexture);
+        GUI.color=new Color(1,1,1,Mathf.Clamp01(left*3));
+        if(captured)GUI.DrawTexture(full,captured,ScaleMode.ScaleToFit,true);
+        var label=new GUIStyle(GUI.skin.label);
+        label.font=Resources.Load<Font>("ST3Lobby/LD SLENDER");label.fontSize=Mathf.RoundToInt(Screen.height*.046f);
+        label.alignment=TextAnchor.MiddleCenter;label.normal.textColor=Color.white;
+        GUI.Label(new Rect(0,Screen.height*.61f,Screen.width,Screen.height*.1f),"RESPAWNING IN "+Mathf.CeilToInt(left),label);
+        GUI.color=color;
     }
     public static bool ShowBeams=true;
     public static void ToggleBeams(){

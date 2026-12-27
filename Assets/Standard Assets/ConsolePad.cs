@@ -11,13 +11,33 @@ public static class ConsolePad
     public static int FieldOfView=DefaultFov;
     public static bool Accept {get{return Input.GetKeyDown(KeyCode.Joystick1Button0)||Input.GetKeyDown(KeyCode.Return);}}
     public static bool Back {get{return Input.GetKeyDown(KeyCode.Joystick1Button1)||Input.GetKeyDown(KeyCode.Backspace);}}
-    public static bool Start {get{return Input.GetKeyDown(KeyCode.Joystick1Button7)||Input.GetKeyDown(KeyCode.F1);}}
+    // Wait briefly for the other half of the chord before opening map or pause.
+    static int sampled=-1, pending;
+    static float pressed;
+    static bool startPressed,mapPressed,chord,held;
+    static void SamplePair(){
+        if(sampled==Time.frameCount)return;
+        sampled=Time.frameCount;
+        chord=startPressed=mapPressed=false;
+        bool select=Input.GetKey(KeyCode.Joystick1Button6);
+        bool start=Input.GetKey(KeyCode.Joystick1Button7);
+        if(held){held=select||start;return;}
+        if(select&&start){pending=0;chord=held=true;return;}
+        if(Input.GetKeyDown(KeyCode.Joystick1Button6)||Input.GetKeyDown(KeyCode.Joystick1Button7)){
+            pending=start?7:6;pressed=Time.realtimeSinceStartup;
+        }
+        if(pending!=0&&(!select&&!start||Time.realtimeSinceStartup-pressed>=.11f)){
+            startPressed=pending==7;mapPressed=pending==6&&select;pending=0;
+        }
+    }
+    public static bool Diagnostics {get{SamplePair();return chord;}}
+    public static bool Start {get{SamplePair();return startPressed||Input.GetKeyDown(KeyCode.F1);}}
     public static bool Run {get{return !Blocked && (Input.GetKey(KeyCode.Joystick1Button4)||Input.GetKey(KeyCode.Joystick1Button8));}}
     public static bool Crouch {get{return !Blocked && Input.GetKey(KeyCode.Joystick1Button1);}}
     public static bool Flash {get{return !Blocked && (Input.GetKeyDown(KeyCode.Joystick1Button5)||Input.GetKeyDown(KeyCode.Joystick1Button3));}}
     public static bool Vision {get{return !Blocked && Input.GetKeyDown(KeyCode.Joystick1Button2);}}
     public static bool ChangeView {get{return !Blocked && (Input.GetKeyDown(KeyCode.Joystick1Button9)||Input.GetKeyDown(KeyCode.V));}}
-    public static bool MapDown {get{return !Blocked && Input.GetKeyDown(KeyCode.Joystick1Button6);}}
+    public static bool MapDown {get{SamplePair();return !Blocked&&mapPressed;}}
     public static bool MapUp {get{return Input.GetKeyUp(KeyCode.Joystick1Button6);}}
     // A circular dead zone preserves diagonals. Ease in near the centre, then
     // reach full speed before the stick hits the outer edge.

@@ -7,6 +7,21 @@ using UnityEngine;
 [InitializeOnLoad]
 public static class SL1TerrainBuild
 {
+    [MenuItem("Tools/SL1/Build optimized PS3")]
+    public static void Optimized(){
+        const string marker="Assets/Resources/SL1Optimized.txt";
+        if(System.IO.File.Exists(marker)||System.IO.File.Exists(marker+".meta"))
+            throw new System.InvalidOperationException("Existing build marker: "+marker);
+        try{
+            System.IO.File.WriteAllText(marker,"optimized");
+            AssetDatabase.ImportAsset(marker,ImportAssetOptions.ForceSynchronousImport);
+            if(!Resources.Load<TextAsset>("SL1Optimized"))throw new System.Exception("Missing optimization marker");
+            Debug.Log("OPTIMIZED MARKER OK");
+            ClassicBuild.PS3();
+        }finally{
+            if(!AssetDatabase.DeleteAsset(marker))Debug.LogError("Check build marker");
+        }
+    }
     static SL1TerrainBuild()
     {
         EditorApplication.delayCall += ApplyTarget;
@@ -27,11 +42,10 @@ public static class SL1TerrainBuild
         var exp=so.FindProperty("m_FogKeepExp");
         var exp2=so.FindProperty("m_FogKeepExp2");
         if (linear==null || exp==null || exp2==null) return;
-        // Restore automatic selection only from our own PS3 preset.
-        if (!ps3 && (mode.intValue!=1 || linear.boolValue || exp.boolValue || exp2.boolValue)) return;
-        mode.intValue=ps3?1:0;
+        // A runtime change of fog mode is invisible to Unity's scene scanner.
+        // Keep PC fog variants explicitly, even after switching from a PS3 build.
+        mode.intValue=1;
         linear.boolValue=exp.boolValue=exp2.boolValue=!ps3;
-        if (so.ApplyModifiedProperties())
-            Debug.Log(ps3?"SL1 PS3: terreno nativo sin variantes de niebla.":"SL1: niebla automatica restaurada.");
+        if(so.ApplyModifiedProperties())AssetDatabase.SaveAssets();
     }
 }

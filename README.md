@@ -1,9 +1,11 @@
 # Slendytubbies Classic
 
 <!-- sl-downloads -->
-## Download latest version · v1.0.0
+## Download latest version · v1.0.1
 
-**[PC · Windows x64 (ZIP)](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.0/Slendytubbies-1-Classic-PS3-v1.0.0-Win64.zip)**  |  **[PS3 · Signed PKG](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.0/Slendytubbies-1-Classic-PS3-v1.0.0-Unity-PS3_SIGNED.pkg)**
+**[PC · Windows x64 (ZIP)](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.1/Slendytubbies-1-Classic-PS3-v1.0.1-Win64.zip)**  |  **[PS3 · Signed PKG v1.0.0](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/download/v1.0.0/Slendytubbies-1-Classic-PS3-v1.0.0-Unity-PS3_SIGNED.pkg)** (previous version)
+
+The signed PKG for v1.0.1 is pending. For online play, use the same edition and version on both devices.
 
 [All release files](https://github.com/yeroi/Slendytubbies-1-Classic-PS3/releases/latest) · [Changelog](CHANGELOG.md)
 <!-- /sl-downloads -->

@@ -4,6 +4,31 @@ using UnityEngine.SceneManagement;
 public class ConsoleMenu : MonoBehaviour
 {
     static ConsoleMenu current;
+    public static bool Optimized {get;private set;}
+    static readonly int[] ranges={5,10,20,32,50,75,100,150,200,0};
+    static int rangeIndex=3,brightness=120;
+    public static int NameRange {get{return ranges[rangeIndex];}}
+    public static float LightScale {get{return Mathf.Min(1f,brightness*.01f);}}
+    Color baseAmbient;
+    UnityEngine.Rendering.AmbientMode baseMode;
+    Camera cabin,menu;
+    int cabinMask;
+    bool CanManage { get {return PhotonMenu.InGame && PhotonMenu.Cloud.CanManage;} }
+    void ApplyBrightness(){
+        float gain=brightness*.01f;
+        RenderSettings.ambientMode=brightness==100?baseMode:UnityEngine.Rendering.AmbientMode.Flat;
+        float lift=Mathf.Max(0,gain-1)*.28f;
+        Color ambient=baseAmbient*(gain>1?1+(gain-1)*.4f:gain);
+        ambient+=new Color(lift*.91f,lift*.96f,lift,0);
+        ambient.a=1;
+        RenderSettings.ambientLight=ambient;
+    }
+    static void SwitchMenuView(Camera c,bool on){
+        if(!c)return;
+        c.enabled=on;
+        AudioListener ears=c.GetComponent<AudioListener>();
+        if(ears)ears.enabled=on;
+    }
     public static UsbOptions Config;
     int page, focus;
     bool paused;
@@ -13,12 +38,65 @@ public class ConsoleMenu : MonoBehaviour
     [RuntimeInitializeOnLoadMethod]
     static void Boot(){
         if(current) return; Player.ShowBeams=PlayerPrefs.GetInt("ShowOtherBeams",1)!=0;
+        rangeIndex=Mathf.Clamp(PlayerPrefs.GetInt("NameRangeIndex",3),0,ranges.Length-1);
+        brightness=Mathf.Clamp(PlayerPrefs.GetInt("WorldBrightness",120),50,200);
+#if UNITY_PS3 && !UNITY_EDITOR
+        Optimized=Resources.Load<TextAsset>("SL1Optimized")!=null;
+#endif
         current=new GameObject("Console controls").AddComponent<ConsoleMenu>();
         DontDestroyOnLoad(current.gameObject);
         Config=new UsbOptions();
         current.gameObject.AddComponent<PhotonMenu>();
+        current.gameObject.AddComponent<SL1Diagnostics>();
         current.ResetMenu();
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-sl1FogCheck")>=0)
+            current.StartCoroutine(current.FogCheck());
+#endif
     }
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+    // Opt-in regression check using the actual Windows player and its packed shaders.
+    System.Collections.IEnumerator FogCheck(){
+        yield return null;
+        SL1Diagnostics.Instance.Toggle();
+        var button=GameObject.Find("Settings");
+        if(button){
+            button.SendMessage("OnMouseDown",SendMessageOptions.DontRequireReceiver);
+            yield return null;
+            Debug.Log("Cabin check: "+(page==2&&cabin&&cabin.enabled&&menu&&!menu.enabled));
+            if(page==2)ExitSettings();
+        }
+        yield return SceneManager.LoadSceneAsync(7);
+        float end=Time.realtimeSinceStartup+25;
+        while(!Player.View && Time.realtimeSinceStartup<end)yield return null;
+        yield return new WaitForSeconds(1);
+        Debug.Log("Fog check: "+RenderSettings.fog+" / "+RenderSettings.fogMode+" / "+RenderSettings.fogDensity+" / camera="+(Player.View!=null));
+        if(Player.View && SystemInfo.supportsRenderTextures){
+            var cam=Player.View;
+            var target=RenderTexture.GetTemporary(960,540,24);
+            var prior=RenderTexture.active;
+            var old=cam.targetTexture;
+            cam.targetTexture=target;cam.Render();cam.targetTexture=old;
+            RenderTexture.active=target;
+            var capture=new Texture2D(960,540,TextureFormat.RGB24,false);
+            capture.ReadPixels(new Rect(0,0,960,540),0,0);capture.Apply();
+            RenderTexture.active=prior;RenderTexture.ReleaseTemporary(target);
+            System.IO.File.WriteAllBytes("FogCheck.png",capture.EncodeToPNG());
+            Destroy(capture);
+        }
+        var food=GameObject.FindGameObjectsWithTag("Paper");
+        if(Player.View&&food.Length>0){
+            var body=Player.View.GetComponentInParent<CharacterController>();
+            if(body){
+                food[0].transform.position=body.bounds.center;
+                yield return new WaitForSeconds(.45f);
+                Debug.Log("Custard check: "+(!food[0]||!food[0].activeSelf)+" total="+food.Length);
+            }
+        }
+        yield return new WaitForSeconds(2);
+        Application.Quit();
+    }
+#endif
     AsyncOperation travel;
     bool inTransit;
     Light hill;
@@ -51,13 +129,15 @@ public class ConsoleMenu : MonoBehaviour
         paused=ConsolePad.Blocked=ConsolePad.MenuBusy=false;
         page=focus=0;
         mainScene=SceneManager.GetActiveScene().name=="mainmeny";
+        baseAmbient=RenderSettings.ambientLight;baseMode=RenderSettings.ambientMode;
+        ApplyBrightness();
         if(mainScene){RenderSettings.skybox=null;LightTitle();}
 #if UNITY_PS3 && !UNITY_EDITOR
-        else foreach(var terrain in Terrain.activeTerrains){
-            terrain.treeDistance=Mathf.Min(terrain.treeDistance,105);
-            terrain.treeBillboardDistance=Mathf.Min(terrain.treeBillboardDistance,45);
-            terrain.detailObjectDistance=Mathf.Min(terrain.detailObjectDistance,32);
-            terrain.detailObjectDensity=Mathf.Min(terrain.detailObjectDensity,.62f);
+        else if(Optimized)foreach(var terrain in Terrain.activeTerrains){
+            terrain.treeDistance=Mathf.Min(terrain.treeDistance,82);
+            terrain.treeBillboardDistance=Mathf.Min(terrain.treeBillboardDistance,37);
+            terrain.detailObjectDistance=Mathf.Min(terrain.detailObjectDistance,25);
+            terrain.detailObjectDensity=Mathf.Min(terrain.detailObjectDensity,.46f);
         }
 #endif
         marker=mainScene; pointer=Input.mousePosition; currentCamera=null; buttons.Clear();
@@ -191,25 +271,42 @@ public class ConsoleMenu : MonoBehaviour
         GUI.DrawTexture(icon,arrow);
         GUI.color=col;GUI.matrix=old;
     }
-    void OpenSettings(){
+    void OpenSettings(Camera settingsView){
         if(!mainScene || PhotonMenu.Opened || page==2)return;
         ConsolePad.MenuFrame=Time.frameCount;ConsolePad.MenuBusy=true;
         page=2;focus=0;SetLobby(true);
+        menu=currentCamera?currentCamera:lockedCamera;cabin=settingsView;
+        if(cabin&&menu&&menu!=cabin){
+            cabinMask=cabin.eventMask;cabin.eventMask=0;
+            SwitchMenuView(menu,false);SwitchMenuView(cabin,true);
+        }
     }
     void ExitSettings(){
+        PlayerPrefs.Save();
         focus=0;
         if(!mainScene){page=3;return;}
         ConsolePad.MenuFrame=Time.frameCount;ConsolePad.MenuBusy=false;
-        SetLobby(false);page=0;marker=true;
+        if(cabin&&menu&&menu!=cabin){
+            SwitchMenuView(cabin,false);cabin.eventMask=cabinMask;SwitchMenuView(menu,true);
+        }
+        cabin=menu=null;SetLobby(false);page=0;marker=true;
     }
     static int OptionsCount(){
 #if UNITY_PS3 && !UNITY_EDITOR
-        return 6;
+        return 8;
 #else
-        return 7;
+        return 9;
 #endif
     }
     void Adjust(int index,int amount){
+        if(index==OptionsCount()-4){
+            brightness=amount==0?100:Mathf.Clamp(brightness+amount*10,50,200);
+            ApplyBrightness();PlayerPrefs.SetInt("WorldBrightness",brightness);return;
+        }
+        if(index==OptionsCount()-3){
+            rangeIndex=ConsolePad.Wrap(rangeIndex+(amount==0?1:amount),ranges.Length);
+            PlayerPrefs.SetInt("NameRangeIndex",rangeIndex);return;
+        }
         if(index==OptionsCount()-2){Player.ToggleBeams();return;}
         switch(index){
         case 0:ConsolePad.Sensitivity=amount==0?1:Mathf.Clamp(ConsolePad.Sensitivity+amount*.1f,.4f,2f);break;
@@ -250,6 +347,15 @@ public class ConsoleMenu : MonoBehaviour
         if(Network.peerType!=NetworkPeerType.Disconnected)Network.Disconnect();
         SceneManager.LoadScene("mainmeny");
     }
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+    bool hasFocus=true; void OnApplicationFocus(bool state){hasFocus=state;}
+    void LateUpdate(){
+        bool locked=hasFocus && !paused && !mainScene && !PhotonMenu.Opened && !ConsolePad.MenuBusy && !ConsolePad.Blocked && !RoomLobby.Busy && Player.View && Player.View.enabled;
+        CursorLockMode mode=locked?CursorLockMode.Locked:CursorLockMode.None;
+        if(Cursor.lockState!=mode)Cursor.lockState=mode;
+        if(Cursor.visible==locked)Cursor.visible=!locked;
+    }
+#endif
     void Update(){
         if(hill)hill.enabled=mainScene&&currentCamera&&currentCamera.enabled&&currentCamera.name=="CameraMenu"&&!PhotonMenu.Opened;
         if(inTransit)return;
@@ -257,7 +363,7 @@ public class ConsoleMenu : MonoBehaviour
         string scene=SceneManager.GetActiveScene().name;
         if(mainScene && page!=2){
             int step=ConsolePad.Y!=0?ConsolePad.Y:ConsolePad.X;
-            Navigate(step,ConsolePad.Accept,ConsolePad.Back);
+            Navigate(step,ConsolePad.Accept,ConsolePad.Back||Input.GetKeyDown(KeyCode.Escape));
             return;
         }
         if(!paused && !mainScene){
@@ -266,13 +372,13 @@ public class ConsoleMenu : MonoBehaviour
             }else if((ConsolePad.Start||Input.GetKeyDown(KeyCode.Escape)) && !RoomLobby.Busy && (scene.StartsWith("Singleplayer")||scene.StartsWith("Multiplayer")))Pause(true);
             return;
         }
-        if(ConsolePad.Start && !mainScene){Pause(false);return;}
+        if(ConsolePad.Start && !mainScene){if(page==2)ExitSettings();Pause(false);return;}
         if(ConsolePad.Back||Input.GetKeyDown(KeyCode.Escape)){
             if(page==2)ExitSettings();
             else Pause(false);
             return;
         }
-        focus=ConsolePad.Wrap(focus+ConsolePad.Y,page==2?OptionsCount():3);
+        focus=ConsolePad.Wrap(focus+ConsolePad.Y,page==2?OptionsCount():CanManage?4:3);
         if(page==2 && ConsolePad.X!=0 && focus<OptionsCount()-1)Adjust(focus,ConsolePad.X);
         if(ConsolePad.Accept)Choose(focus);
     }
@@ -285,7 +391,8 @@ public class ConsoleMenu : MonoBehaviour
         if(!paused)return;
         if(i==0)Pause(false);
         if(i==1)page=2;
-        if(i==2)Leave();
+        if(i==2&&CanManage){PhotonMenu.Cloud.ToggleLateJoin();return;}
+        if(i==(CanManage?3:2))Leave();
         focus=0;
     }
     public static int Panel(string title,string[] rows,int selection,string hint,string details){
@@ -329,12 +436,14 @@ public class ConsoleMenu : MonoBehaviour
         if(PhotonMenu.Opened)return;
         if(mainScene&&page!=2){
             DrawProfile();DrawMarker();
+#if UNITY_PS3 && !UNITY_EDITOR
             if(currentCamera&&currentCamera.name=="CameraMenu"&&profileStyle!=null&&profileIndex>0)
                 DS3Hints.Row(new Rect(Screen.width*.06f,Screen.height*.045f,Screen.width*.245f,Screen.height*.057f),"Cross:SELECT|Square:CUSTOMIZE",Mathf.RoundToInt(Screen.height*.034f),profileStyle.font,false);
+#endif
             return;
         }
         if(!paused && page!=2)return;
-        string[] labels=pause;
+        string[] labels=CanManage?new string[]{pause[0],pause[1],"Late join    "+(PhotonMenu.Cloud.LateJoin?"On":"Off"),pause[2]}:pause;
         if(page==2){
             labels=new string[OptionsCount()];
             labels[0]="Sensitivity     "+(ConsolePad.Sensitivity*100).ToString("0")+"%";
@@ -345,6 +454,8 @@ public class ConsoleMenu : MonoBehaviour
             string[] levels=QualitySettings.names;
             labels[4]="Quality     "+(levels.Length==0?"Auto":levels[Mathf.Clamp(QualitySettings.GetQualityLevel(),0,levels.Length-1)]);
 #endif
+            labels[labels.Length-4]="Brightness    "+brightness+"%";
+            labels[labels.Length-3]="Player names    "+(NameRange==0?"Unlimited":NameRange+" m");
             labels[labels.Length-2]="Team flashlights    "+(Player.ShowBeams?"On":"Off");
             labels[labels.Length-1]="Back";
         }

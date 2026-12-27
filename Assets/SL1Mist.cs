@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 // depth-tested mesh instead. The camera depth buffer stays on the GPU.
 [RequireComponent(typeof(Camera))]
 public sealed class SL1Mist : MonoBehaviour {
-    const int Layers=16;
+    int Layers {get{return ConsoleMenu.Optimized?10:16;}}
     Mesh mesh;
     Material material;
     MeshRenderer drawer;
@@ -15,8 +15,6 @@ public sealed class SL1Mist : MonoBehaviour {
     Color tint;
     void Awake(){
         view=GetComponent<Camera>();
-        var shader=Resources.Load<Shader>("SL1Mist");
-        if(!shader||!shader.isSupported){Debug.LogError("Missing mist shader");enabled=false;return;}
         string level=UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         bool dusk=level.Contains("Dusk");
         bool day=level.Contains("Day")||level.Contains("Morning");
@@ -29,6 +27,12 @@ public sealed class SL1Mist : MonoBehaviour {
         RenderSettings.fogColor=tint;
         RenderSettings.fogDensity=density;
         RenderSettings.fogMode=FogMode.ExponentialSquared;
+#if !UNITY_PS3 || UNITY_EDITOR
+        // PC terrain and opaque objects already support native scene fog.
+        return;
+#else
+        var shader=Resources.Load<Shader>("SL1Mist");
+        if(!shader||!shader.isSupported){Debug.LogError("Missing mist shader");enabled=false;return;}
         material=new Material(shader);
         material.SetColor("_Mist",tint);
         sheets=new GameObject("Niebla");
@@ -54,8 +58,10 @@ public sealed class SL1Mist : MonoBehaviour {
         drawer=sheets.AddComponent<MeshRenderer>();
         drawer.shadowCastingMode=ShadowCastingMode.Off;drawer.receiveShadows=false;
         drawer.sharedMaterial=material;
+#endif
     }
     void OnPreCull(){
+        if(!RenderSettings.fog)RenderSettings.fog=true;
         if(!drawer)return;
         drawer.enabled=RenderSettings.fog;
         float half=Mathf.Tan(view.fieldOfView*Mathf.Deg2Rad*.5f);

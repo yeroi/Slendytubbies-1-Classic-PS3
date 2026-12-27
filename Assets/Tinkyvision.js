@@ -1,5 +1,3 @@
-function Start()
-{
-    RenderSettings.fog = !RenderSettings.fog;
-
+function Start() {
+    RenderSettings.fog = true;
 }

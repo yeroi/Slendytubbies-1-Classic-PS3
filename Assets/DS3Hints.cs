@@ -14,6 +14,11 @@ public static class DS3Hints {
     }
     public static void Row(Rect r,string spec,int fontSize=15,Font font=null,bool center=true){
         if(Event.current.type!=EventType.Repaint||string.IsNullOrEmpty(spec))return;
+#if UNITY_STANDALONE || UNITY_EDITOR
+        if(spec.StartsWith("LS:Move")||spec.StartsWith("RS:Look")||spec.StartsWith("Cross:Jump")||spec.StartsWith("L1:Sprint")||spec.StartsWith("Select:Map")||spec.StartsWith("Start:Pause"))return;
+        if(spec.StartsWith("Cross:Type"))spec="Enter:Done|Backspace:Delete|Esc:Cancel|Ctrl + V:Paste";
+        else spec=spec.Replace(" / Esc","").Replace(" / E","").Replace("Cross:","Enter:").Replace("Circle:","Esc:").Replace("Square:","E:").Replace("Dpad:","Arrows:").Replace("Start:","Esc:").Replace("L1:","PgUp:").Replace("R1:","PgDn:").Replace("RS:","Drag:");
+#endif
         if(style==null){style=new GUIStyle();style.alignment=TextAnchor.MiddleLeft;style.normal.textColor=Color.white;style.wordWrap=false;}
         style.font=font?font:GUI.skin.font;style.fontSize=fontSize;
         string[] fields;
@@ -22,7 +27,11 @@ public static class DS3Hints {
         float width=-gap;
         for(int i=0;i+1<fields.Length;i+=2){
             content.text=fields[i+1];
-            width+=h+6+Mathf.Ceil(style.CalcSize(content).x)+gap;
+            float key=h;
+#if UNITY_STANDALONE || UNITY_EDITOR
+            key=style.CalcSize(new GUIContent(fields[i])).x+4;
+#endif
+            width+=key+6+Mathf.Ceil(style.CalcSize(content).x)+gap;
         }
         float scale=Mathf.Min(1,r.width/Mathf.Max(1,width));
         float x=r.x+(center?(r.width-width*scale)*.5f:0);
@@ -30,11 +39,19 @@ public static class DS3Hints {
         GUI.matrix=orig*Matrix4x4.TRS(new Vector3(x,r.center.y,0),Quaternion.identity,new Vector3(scale,scale,1));
         x=0;
         for(int i=0;i+1<fields.Length;i+=2){
+#if UNITY_STANDALONE || UNITY_EDITOR
+            Texture2D t=null;
+#else
             var t=Icon(fields[i]);
-            Rect tile=new Rect(x,-h*.5f,h,h);
+#endif
+            float key=h;
+#if UNITY_STANDALONE || UNITY_EDITOR
+            key=style.CalcSize(new GUIContent(fields[i])).x+4;
+#endif
+            Rect tile=new Rect(x,-h*.5f,key,h);
             if(t)GUI.DrawTexture(tile,t,ScaleMode.ScaleToFit,true);
-            else GUI.Label(tile,fields[i],style);
-            x+=h+6;content.text=fields[i+1];
+            else {GUI.color=new Color(.97f,.78f,.29f);GUI.Label(tile,fields[i],style);GUI.color=Color.white;}
+            x+=key+6;content.text=fields[i+1];
             float w=Mathf.Ceil(style.CalcSize(content).x);
             var label=new Rect(x,-r.height*.5f,w+2,r.height);
             GUI.Label(label,content,style);

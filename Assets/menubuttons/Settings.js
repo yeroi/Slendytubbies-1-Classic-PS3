@@ -11,5 +11,5 @@ var settingsobject : Transform;
 
 function OnMouseDown() {
     var control = GameObject.Find("Console controls");
-    if (control) control.SendMessage("OpenSettings");
+    if (control) control.SendMessage("OpenSettings", CameraSettings);
 }

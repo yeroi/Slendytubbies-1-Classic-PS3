@@ -1,9 +1,10 @@
-﻿using UnityEditor;
+using UnityEditor;
 using UnityEngine;
 using System.IO;
 using System.Linq;
 public static class UnityPC{
  public static void Build(){
+   SL1TerrainBuild.ApplyTarget();
    var scenes=EditorBuildSettings.scenes.Where(x=>x.enabled).Select(x=>x.path).ToArray();
    string id=new DirectoryInfo(Directory.GetCurrentDirectory()).Name;
    if(scenes.Length!=(id=="Anniversary"?6:11))throw new System.Exception("Scenes missing");

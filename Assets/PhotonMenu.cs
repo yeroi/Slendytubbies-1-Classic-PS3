@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Collections.Generic;
@@ -15,7 +15,20 @@ public class PhotonMenu : MonoBehaviour {
     int timer,goal=10;
     static readonly int[] limits={0,5,10,15,20,30,45,60};
     int field=-1, cursor;
-    string title="Forest", password="", digits="", draft="", notice="";
+    static string sessionTitle;
+    static string DefaultTitle(){
+        if(sessionTitle==null){
+            const string key="SL1PreviousRoomNumber";
+            int previous=PlayerPrefs.GetInt(key,-1);
+            int number=UnityEngine.Random.Range(100,1000);
+            if(number==previous)number=number==999?100:number+1;
+            sessionTitle="Room "+number;
+            PlayerPrefs.SetInt(key,number);
+            PlayerPrefs.Save();
+        }
+        return sessionTitle;
+    }
+    string title="", password="", digits="", draft="", notice="";
     bool launch, lost, loading;
     readonly Wardrobe wardrobe=new Wardrobe();
     public static bool Square {get{return Input.GetKeyDown(KeyCode.Joystick1Button2)||Input.GetKeyDown(KeyCode.E);}}
@@ -64,7 +77,7 @@ public class PhotonMenu : MonoBehaviour {
         ConsoleMenu.Restore();
     }
     void Awake(){
-        self=this;BetaSkin.Read();Cloud=new DirectPhoton();Cloud.SetAlias(SL1Profile.DisplayName());
+        self=this;title=DefaultTitle();BetaSkin.Read();Cloud=new DirectPhoton();Cloud.SetAlias(SL1Profile.DisplayName());
         Cloud.Started=delegate{launch=true;};
         Cloud.Dropped=delegate{lost=true;};
     }
@@ -88,7 +101,9 @@ public class PhotonMenu : MonoBehaviour {
         if(!ConsoleMenu.Config.Ready)Cloud.Message=ConsoleMenu.Config.Status;
         notice="";start=0;
     }
+    readonly LobbyFocus focusGrid=new LobbyFocus();
     void Go(Page p){
+        if(p==Page.Browser)focusGrid.Reset();
         page=p;selected=p==Page.Browser?3:0;field=-1;draft=notice=password="";
         if(p==Page.Code)digits="";
     }
@@ -108,25 +123,6 @@ public class PhotonMenu : MonoBehaviour {
     static readonly int[] createOrder={0,4,5,2,1,3,6,7,8};
     int NextSelection(int direction){
         if(page==Page.Create)return createOrder[ConsolePad.Wrap(Array.IndexOf(createOrder,selected)+direction,createOrder.Length)];
-        if(page==Page.Browser){
-            // Tab order follows the visible header, rows, join field and footer.
-            int last=Count()-1;
-            if(selected==14)return direction>0?3:5;
-            if(selected==13)return direction>0?1:3;
-            if(selected>last)return 2;
-            if(direction>0){
-                switch(selected){
-                    case 1:return 0; case 0:return last>=7?7:2; case 2:return 6;
-                    case 6:return 4;case 4:return 5;case 5:return 14;case 3:return 13;
-                    default:return selected<last?selected+1:2;
-                }
-            }
-            switch(selected){
-                case 1:return 13;case 0:return 1;case 2:return last>=7?last:0;
-                case 6:return 2;case 4:return 6;case 5:return 4;case 3:return 14;
-                default:return selected==7?0:selected-1;
-            }
-        }
         return ConsolePad.Wrap(selected+direction,Count());
     }
     int Count(){
@@ -134,7 +130,7 @@ public class PhotonMenu : MonoBehaviour {
         if(page==Page.Create)return 9;
         if(page==Page.Setup)return 3;
         if(page==Page.LAN||page==Page.Code)return 3;
-        return Cloud.Host?2:1;
+        return Cloud.Host?3:1;
     }
     void Update(){
         Cloud.Tick();
@@ -166,9 +162,15 @@ public class PhotonMenu : MonoBehaviour {
             if(Input.GetKeyDown(KeyCode.Joystick1Button4)||Input.GetKeyDown(KeyCode.PageUp))start=Mathf.Max(0,start-6);
             if(Input.GetKeyDown(KeyCode.Joystick1Button5)||Input.GetKeyDown(KeyCode.PageDown))start=Mathf.Min(Mathf.Max(0,listed.Count-6),start+6);
         }
-        if(selected>=Count() && !(page==Page.Browser && (selected==13||selected==14)))selected=page==Page.Browser?2:0;
+        if(page==Page.Browser){
+            if(selected>=7&&selected<=12&&selected>=Count())selected=15;
+            int x=ConsolePad.X,y=ConsolePad.Y;
+            if(y!=0||x!=0)selected=focusGrid.Move(selected,x,y,listed.Count,ref start);
+            else if(ConsolePad.Accept)SelectRow(selected,0);
+            return;
+        }
+        if(selected>=Count())selected=0;
         if(ConsolePad.Y!=0)selected=NextSelection(ConsolePad.Y);
-        if(ConsolePad.X!=0 && page==Page.Browser && selected!=1)selected=NextSelection(ConsolePad.X);
         else if(ConsolePad.X!=0)SelectRow(selected,ConsolePad.X);
         else if(ConsolePad.Accept)SelectRow(selected,0);
     }
@@ -184,7 +186,7 @@ public class PhotonMenu : MonoBehaviour {
             if(i==14){wardrobe.Open();return;}
             if(i==13){Edit(4,SL1Profile.IsGuest(Cloud.LocalName)?"":Cloud.LocalName);return;}
             if(i==0){Reload();return;}
-            if(i==2){Go(Page.Code);return;}
+            if(i==2||i==15){Go(Page.Code);return;}
             if(i==3){Go(Page.Create);return;}
             if(i==4){Go(Page.LAN);return;}
             if(i==5){Go(Page.Setup);return;}
@@ -203,7 +205,11 @@ public class PhotonMenu : MonoBehaviour {
             else {manualId=UsbOptions.DefaultId;Reload();Go(Page.Browser);}
             return;
         }
-        if(page==Page.Room){if(delta==0){if(i==0&&Cloud.Host)Cloud.StartRound();else if(i==1)Back();}return;}
+        if(page==Page.Room){
+            if(i==1&&Cloud.Host)Cloud.ToggleLateJoin();
+            else if(delta==0){if(i==0&&Cloud.Host)Cloud.StartRound();else Back();}
+            return;
+        }
         if(page==Page.Code){
             if(delta!=0)return;
             if(i==0)Edit(1,digits);
@@ -238,7 +244,7 @@ public class PhotonMenu : MonoBehaviour {
         if(i==6)timer=ConsolePad.Wrap(timer+step,limits.Length);
         if(i==7)goal=1+ConsolePad.Wrap(goal-1+step,10);
         if(i==8&&delta==0){
-            if(DirectPhoton.Clean(title)==""){notice="Escribe un nombre.";return;}
+            if(DirectPhoton.Clean(title)==""){notice="Enter a name.";return;}
             if(access==2&&password.Length<4){notice="Use a password of 4 to 16 characters.";return;}
             if(Cloud.State!=DirectPhoton.Phase.Lobby){notice="Waiting for Photon. Press Refresh to retry.";return;}
             Cloud.Make(title,level,max,access!=0,password,limits[timer],goal);
@@ -255,9 +261,9 @@ public class PhotonMenu : MonoBehaviour {
                 manualId=new Guid(draft).ToString("D");Reload();Go(Page.Browser);
             }
             if(field==4){
-                if(draft!=""&&!SL1Profile.Valid(draft)){notice="Usa letras, numeros, guion o guion bajo.";return;}
+                if(draft!=""&&!SL1Profile.Valid(draft)){notice="Use letters, numbers, hyphens or underscores.";return;}
                 PlayerPrefs.SetString("BetaDisplayName",draft);PlayerPrefs.Save();
-                Cloud.SetAlias(draft);
+                Cloud.SetAlias(SL1Profile.DisplayName());
             }
             if(field==0)title=DirectPhoton.Clean(draft);
             if(field==1)digits=draft;
@@ -350,7 +356,7 @@ public class PhotonMenu : MonoBehaviour {
     int Browser(){
         int hit=-1,total=0;
         foreach(var room in Cloud.Rooms.Values)total+=room.Count;
-        Text(60,40,76,"Player",15,faint);
+        Text(60,40,76,SL1Profile.Source,15,faint);
         if(Button(138,40,172,Cloud.LocalName??"Profile",selected==13))hit=13;
         Text(317,39,326,Cloud.Channel??DirectPhoton.Version,16,paper,true);
         if(Button(662,40,115,filters[filter],selected==1))hit=1;
@@ -371,13 +377,13 @@ public class PhotonMenu : MonoBehaviour {
             if(Button(784,y,115,r.Count>=r.Capacity?"Full":"Join",selected==7+i))hit=7+i;
         }
         if(listed.Count==0){
-            string info=Cloud.State==DirectPhoton.Phase.Lobby?"No rooms match this filter.":Cloud.State==DirectPhoton.Phase.Offline?"Offline. Refresh the list or select LAN.":"Connecting...";
+            string info=Cloud.State==DirectPhoton.Phase.Lobby?(filter==0?"No public rooms on this channel. Compare the code above on both devices.":"No rooms match this filter."):Cloud.State==DirectPhoton.Phase.Offline?"Offline. Refresh the list or select LAN.":"Connecting...";
             Text(80,210,800,info,18,paper,true);
         }
         if(listed.Count>6)Text(62,344,310,"L1 / R1    "+(start+1)+" - "+Mathf.Min(start+6,listed.Count)+" of "+listed.Count,14,faint);
         Text(62,376,235,"Public or private room",16,paper);
         if(Button(288,376,484,"Enter name or code",selected==2))hit=2;
-        if(Button(784,376,115,"Join",selected==2))hit=2;
+        if(Button(784,376,115,"Join",selected==15))hit=15;
         Text(59,414,660,notice==""?Cloud.Message:notice,15,faint);
         Text(712,414,184,total+" in public rooms",14,faint,true);
         if(Button(60,457,120,"Back",selected==6))hit=6;
@@ -434,6 +440,7 @@ public class PhotonMenu : MonoBehaviour {
         }else if(page==Page.Room&&Cloud.Room!=null){
             var r=Cloud.Room;
             Text(62,95,825,r.Name+"    /    "+r.Mode+"    /    "+r.Map,20,paper);
+            Text(62,165,825,Cloud.Channel+(r.Hidden?"   /   Private · Join by code":"   /   Public"),15,faint);
             Text(62,140,825,"Code   "+r.Code+"       "+Cloud.Actors.Count+" / "+r.Capacity+" players       "+r.Goal+" custards       "+(r.Minutes==0?"No limit":r.Minutes+" min"),18,faint);
             int i=0;
             foreach(int number in Cloud.Actors){
@@ -443,19 +450,20 @@ public class PhotonMenu : MonoBehaviour {
                 i++;
             }
             if(Cloud.Host&&Button(692,457,207,"Start game",selected==0))hit=0;
-            if(Button(60,457,170,"Leave room",Cloud.Host&&selected==1))hit=1;
+            if(Cloud.Host&&Button(692,396,207,"Late join    "+(Cloud.LateJoin?"On":"Off"),selected==1))hit=1;
+            if(Button(60,457,170,"Leave room",!Cloud.Host||selected==2))hit=2;
         }else{
             string[] lines=page==Page.Code?new string[]{"Name or code      "+digits,"Password      "+key,"Join"}:
                 page==Page.LAN?new string[]{"Mode     <  "+a+"  >","Map     <  "+b+"  >","Continue to LAN     /     UDP "+(25001+3*mode+lighting)}:
                 new string[]{"Read SL1.CFG","Type App ID","Use default"};
             for(int i=0;i<lines.Length;i++)if(Button(194,167+i*56,572,lines[i],selected==i))hit=i;
             if(page==Page.Setup){
-                Text(80,322,800,manualId==UsbOptions.DefaultId?"Default Photon":manualId!=""?"App ID manual activo":ConsoleMenu.Config.Status,17,paper,true);
+                Text(80,322,800,manualId==UsbOptions.DefaultId?"Default Photon":manualId!=""?"Custom App ID":ConsoleMenu.Config.Status,17,paper,true);
                 Text(80,350,800,"All players must use the same Photon Realtime App ID.",16,faint,true);
             }
         }
         if(page!=Page.Room&&Button(60,457,120,"Back",false))hit=-2;
-        Text(60,410,844,notice!=""?notice:page==Page.LAN?"Usa el mismo modo, mapa y puerto UDP que el anfitrion.":Cloud.Message,16,faint);
+        Text(60,410,844,notice!=""?notice:page==Page.LAN?"Match the host’s mode, map and UDP port.":Cloud.Message,16,faint);
         DS3Hints.Row(new Rect(225,456,462,34),page==Page.Room?(Cloud.Host?"Square:Start / E|Circle:Exit":"Circle:Exit"):"Cross:Select|Dpad:Change|Circle:Back",15,label.font);
         return hit;
     }
@@ -463,17 +471,18 @@ public class PhotonMenu : MonoBehaviour {
         GUI.depth=-300;LoadStyle();
         Matrix4x4 old=GUI.matrix;Color col=GUI.color;
         change=0;int hit=-1;
-        Fill(new Rect(0,0,Screen.width,Screen.height),new Color(0,0,0,atMenu?.96f:.64f));
+        Fill(new Rect(0,0,Screen.width,Screen.height),new Color(0,0,0,atMenu?.26f:.64f));
         float z=Mathf.Min(Screen.width/960f,Screen.height/540f);
         GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-z*960)/2,(Screen.height-z*540)/2,0),Quaternion.identity,Vector3.one*z);
         bool online=InGame && Cloud.Room!=null;
         bool lan=!atMenu&&!online&&SceneManager.GetActiveScene().name.StartsWith("Multiplayer");
         Rect window=new Rect(68,45,824,450);
-        Fill(window,new Color(.33f,.33f,.33f));GUI.Box(window,GUIContent.none,box);
+        if(atMenu)Fill(window,new Color(.012f,.018f,.016f,.64f));
+        else {Fill(window,new Color(.33f,.33f,.33f));GUI.Box(window,GUIContent.none,box);}
         Text(101,76,455,settings?"SETTINGS":online||lan?"MULTIPLAYER":"PAUSED",25,paper);
         Fill(new Rect(104,120,751,1),new Color(.44f,.44f,.44f));
         for(int i=0;i<rows.Length;i++){
-            float y=settings?136+i*41:168+i*63;
+            float y=settings?129+i*34:168+i*63;
             bool tune=settings && i<rows.Length-1;
             if(tune&&Button(102,y,47,"<",focus==i)){hit=i;change=-1;}
             if(Button(tune?155:102,y,tune?249:355,rows[i],focus==i))hit=i;
@@ -482,7 +491,7 @@ public class PhotonMenu : MonoBehaviour {
         GUI.DrawTexture(new Rect(485,141,372,278),scroll);
         if(online&&!settings){
             Text(502,146,340,Cloud.Room.Name+"    /    "+Cloud.Room.Code,18,paper);
-            Text(502,175,340,"Players    "+Cloud.Actors.Count+" / "+Cloud.Room.Capacity,15,faint);
+            Text(502,175,340,Cloud.Channel+"    ·    "+Cloud.Actors.Count+" / "+Cloud.Room.Capacity,15,faint);
             int i=0;
             foreach(int id in Cloud.Actors){
                 string nick=Cloud.NameOf(id)+(id==Cloud.Actor?"  (you)":"");
@@ -498,9 +507,15 @@ public class PhotonMenu : MonoBehaviour {
                 Text(502,213+i*25,340,Network.isClient?"Host":"Guest "+(i+1),16,faint);i++;
             }
         }else{
+#if UNITY_STANDALONE || UNITY_EDITOR
+            Text(508,155,314,"KEYBOARD & MOUSE",20,paper);
+            string[] keys={"WASD    Move       Mouse    Look","Space    Jump       C    Crouch","Shift    Sprint        V    Camera","F / Right click    Flashlight","Esc    Pause / resume","Enter    Confirm       E    Customize"};
+            for(int j=0;j<keys.Length;j++)Text(508,195+j*32,328,keys[j],16,paper);
+#else
             Text(508,155,314,"CONTROLLER",20,paper);
         string[] hints={"LS:Move","RS:Look|R3:Camera","Cross:Jump|Circle:Crouch","L1:Sprint|L3:Sprint|Triangle:Light|R1:Light","Select:Map|Square:Vision","Start:Pause menu"};
         for(int i=0;i<hints.Length;i++)DS3Hints.Row(new Rect(508,195+i*33,328,31),hints[i],16,label.font,false);
+#endif
         }
         DS3Hints.Row(new Rect(101,442,755,36),settings?"Dpad:Adjust|Cross:Select or reset|Circle:Back / Esc":online||lan?"Start:Resume / Esc    (match still running)":"Start:Resume / Esc|Cross:Select",16,label.font);
         GUI.color=col;GUI.matrix=old;
@@ -521,7 +536,7 @@ public class PhotonMenu : MonoBehaviour {
         int hit=-1;
         if(field>=0){
             string keys=Alphabet();
-            string prompt=field==0?"Room name":field==1?"Name or code":field==3?"App ID without dashes":field==4?"Player name   /   Blank uses profile":"Password";
+            string prompt=field==0?"Room name":field==1?"Name or code":field==3?"App ID without dashes":field==4?"Player name   /   Blank uses PSN or profile":"Password";
             string shown=field==2?new string('*',draft.Length):field==3&&draft.Length>4?new string('*',draft.Length-4)+draft.Substring(draft.Length-4):draft;
             Text(80,62,798,prompt,22,paper);
             Text(80,113,798,shown+"_",22,paper);
@@ -547,3 +562,39 @@ public class PhotonMenu : MonoBehaviour {
     }
 }
 
+
+// Preserve the horizontal anchor as the cursor crosses rows of different widths.
+internal sealed class LobbyFocus {
+    static readonly int[] footer={6,4,5,14,3};
+    static readonly int[] header={13,1,0};
+    static readonly int[] codeRow={2,15};
+    int column=4;
+    public void Reset(){column=4;}
+    public int Move(int id,int dx,int dy,int rooms,ref int start){
+        int total=Math.Min(6,rooms);
+        int h=Array.IndexOf(header,id),f=Array.IndexOf(footer,id),c=Array.IndexOf(codeRow,id);
+        int room=id>=7&&id<=12?id-7:-1;
+        if(f>=0)column=f;
+        if(dx!=0){
+            if(f>=0){column=(f+dx+5)%5;return footer[column];}
+            if(h>=0){h=(h+dx+3)%3;column=h==0?0:h+2;return header[h];}
+            if(c>=0){column=c==0?4:2;return codeRow[1-c];}
+            return id;
+        }
+        if(dy==0)return id;
+        int top=column<3?13:column==3?1:0;
+        int code=column==4?15:2;
+        if(f>=0)return dy<0?code:top;
+        if(h>=0)return dy<0?footer[column]:total==0?code:7;
+        if(c>=0)return dy>0?footer[column]:total==0?top:6+total;
+        if(room<0||room>=total)return code;
+        if(dy<0){
+            if(room>0)return id-1;
+            if(start>0){start--;return id;}
+            return top;
+        }
+        if(room+1<total)return id+1;
+        if(start+total<rooms){start++;return id;}
+        return code;
+    }
+}
