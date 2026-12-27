@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.InteropServices;
 
 // The public online ID is only a display name. Photon authentication uses an unrelated random ID.

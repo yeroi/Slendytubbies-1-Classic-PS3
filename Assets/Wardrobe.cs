@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 public sealed class Wardrobe {
     GameObject stage,model;
     int row;

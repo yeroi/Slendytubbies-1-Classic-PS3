@@ -1,4 +1,4 @@
-    #pragma strict
+﻿    #pragma strict
 
     // -- Trigger hit Paper -- *posted Script starts Here*
 

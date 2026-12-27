@@ -1,4 +1,4 @@
-Shader "SL1/Day Sky" {
+﻿Shader "SL1/Day Sky" {
  Properties {
   _FrontTex ("Front", 2D) = "grey" {}
   _BackTex ("Back", 2D) = "grey" {}

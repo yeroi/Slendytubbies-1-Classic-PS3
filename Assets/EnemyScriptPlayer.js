@@ -1,4 +1,4 @@
-#pragma strict
+﻿#pragma strict
 
 public var thePlayer : Transform;
 private var theEnemy : Transform;

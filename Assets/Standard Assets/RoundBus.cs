@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 public static class RoundBus {
     public static System.Action<GameObject> Collect,Lan;
     public static bool LocalSession {get{return Lan!=null;}}
