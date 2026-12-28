@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using System;
 using System.Collections.Generic;
 
@@ -22,7 +22,7 @@ public class PhotonRound : MonoBehaviour {
     }
     readonly Dictionary<int,Remote> avatars=new Dictionary<int,Remote>();
     void Awake(){
-        Local=null;cloud=PhotonMenu.Cloud;versus=cloud.Room.Level>3;
+        RoundBus.ResetSafe();Local=null;cloud=PhotonMenu.Cloud;versus=cloud.Room.Level>3;
         if(versus){var gm=GetComponent<GameMenuVerses>();victimPrefab=gm.PlayerPrefab;monsterPrefab=gm.TinkyPrefab;}
         else victimPrefab=GetComponent<GameMenu>().PlayerPrefab;
         items=GameObject.FindGameObjectsWithTag("Paper");
@@ -51,15 +51,15 @@ public class PhotonRound : MonoBehaviour {
     void OnDestroy(){
         RoundBus.Collect=null;RoundBus.Defeat=null;RoundBus.Caught=null;
         if(cloud!=null){cloud.Receive=null;cloud.Departed=null;}
-        Local=null;
+        Local=null;RoundBus.ResetSafe();
     }
     void RemovePlayer(int id){
         Remote r;if(avatars.TryGetValue(id,out r)){Destroy(r.Root);avatars.Remove(id);}
 
     }
     void CatchPlayer(Transform target){
-        if(!cloud.Host||finished||!Local)return;
-        if(target==Local.transform){if(!versus)Local.GetComponent<Player>().Revive();return;}
+        if(!target||cloud==null||!cloud.Host||finished||!Local)return;
+        if(target==Local.transform){if(versus)return;var player=Local.GetComponent<Player>();if(player)player.Revive();return;}
         foreach(var pair in avatars)if(pair.Value.Root&&pair.Value.Root.transform==target){cloud.Event(18,pair.Key,true);break;}
     }
     void Lose(){if(cloud.Host)Finish(false);}
@@ -112,7 +112,7 @@ public class PhotonRound : MonoBehaviour {
     }
     void OnPacket(int id,byte type,object data){
         if(finished)return;
-        if(type==18&&id==1&&data is int&&(int)data==cloud.Actor&&Local){Local.GetComponent<Player>().Revive();return;}
+        if(type==18&&id==1&&data is int&&(int)data==cloud.Actor&&Local){var player=Local.GetComponent<Player>();if(player)player.Revive();return;}
         if(type==15&&id==1&&data is int&&deadline>0){deadline=Time.realtimeSinceStartup+Mathf.Clamp((int)data,0,3600);return;}
         if(type==Outcome&&id==1&&data is bool){Finish((bool)data);return;}
         if(type==Snapshot&&id==1&&data is int){ApplyMask((int)data);return;}

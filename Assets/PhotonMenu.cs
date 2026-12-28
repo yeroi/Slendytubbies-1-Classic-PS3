@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Collections.Generic;
@@ -38,9 +38,11 @@ public class PhotonMenu : MonoBehaviour {
     static readonly string[] privacy={"Public","Code only","Code and password"};
     const string chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_.";
     public static void Open(bool local){
-        if(!self||Opened||InGame)return;
+        if(!self||Opened||InGame||self.loading)return;
         Opened=ConsolePad.MenuBusy=true;LastFrame=ConsolePad.MenuFrame=Time.frameCount;
         ConsoleMenu.SetLobby(true);
+        SL1Profile.AllowLookup=true;
+        if(local)Cloud.SetAlias(SL1Profile.DisplayName());
         self.Go(local?Page.LAN:Page.Browser);
         if(!local)self.StartCoroutine(self.AfterDraw());
     }
@@ -83,12 +85,18 @@ public class PhotonMenu : MonoBehaviour {
     }
     public static void Shutdown(){
         if(Cloud!=null)Cloud.Close();
+        ConsolePad.Loading=false;
+        Application.backgroundLoadingPriority=ThreadPriority.Normal;
         Opened=ConsolePad.MenuBusy=false;LastFrame=ConsolePad.MenuFrame=Time.frameCount;ConsoleMenu.SetLobby(false);
         if(self){self.fromTitle=false;self.wardrobe.Close();self.loading=false;self.launch=self.lost=false; self.password=self.draft="";self.field=-1;}
     }
     void OnApplicationQuit(){Shutdown();}
     void OnLevelWasLoaded(int id){
-        if(loading)Application.backgroundLoadingPriority=ThreadPriority.Normal;
+        if(loading){
+            Application.backgroundLoadingPriority=ThreadPriority.Normal;
+            ConsolePad.Loading=false;ConsolePad.ResetLook();Input.ResetInputAxes();
+            LastFrame=ConsolePad.MenuFrame=Time.frameCount;
+        }
         loading=false;
         if((id==0||id==10)&&InGame)Shutdown();
     }
@@ -134,17 +142,21 @@ public class PhotonMenu : MonoBehaviour {
     }
     void Update(){
         Cloud.Tick();
-        if(loading)return;
+        if(loading){Input.ResetInputAxes();return;}
         if(lost){Debug.LogWarning("Game closed / "+Cloud.Message);ConsoleMenu.Leave();return;}
         if(launch){
-            launch=false;Opened=ConsolePad.MenuBusy=false;LastFrame=ConsolePad.MenuFrame=Time.frameCount;ConsoleMenu.SetLobby(false);
+            launch=false;Opened=false;LastFrame=ConsolePad.MenuFrame=Time.frameCount;
             password=draft="";
             int level=Cloud.Room.Level;
             if(level<1||level>6||!Application.CanStreamedLevelBeLoaded(level)){
                 Shutdown();Open(false);notice="The selected scene is missing.";return;
             }
-            loading=true;Application.backgroundLoadingPriority=ThreadPriority.BelowNormal;
-            SceneManager.LoadSceneAsync(level);return;
+            loading=ConsolePad.Loading=ConsolePad.MenuBusy=true;
+            ConsolePad.ResetLook();ConsoleMenu.SetLobby(true);
+            Application.backgroundLoadingPriority=ThreadPriority.BelowNormal;
+            try{if(SceneManager.LoadSceneAsync(level)!=null)return;}
+            catch(Exception err){Debug.LogError("Match load "+err.GetType().Name);}
+            Shutdown();Open(false);notice="Could not load the match.";return;
         }
         if(!Opened||LastFrame==Time.frameCount)return;
         LastFrame=Time.frameCount;

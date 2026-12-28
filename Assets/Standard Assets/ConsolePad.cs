@@ -1,9 +1,11 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // PS3 Player input mapping from the Unity 5.4 controller manual.
 public static class ConsolePad
 {
-    public static bool Blocked, MenuBusy;
+    static bool paused;
+    public static bool MenuBusy,Loading;
+    public static bool Blocked {get{return paused||Loading;}set{paused=value;}}
     public static int MenuFrame=-1;
     public static float Sensitivity = 1;
     public static float ScaleMouse(float axis,bool vertical){

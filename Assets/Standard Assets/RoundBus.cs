@@ -23,6 +23,8 @@ public static class RoundBus {
     public static void ResetSafe(){safe.Clear();}
     public static void CatchPlayer(Transform target){
         if(!target)return;
+        float until;
+        if(safe.TryGetValue(target,out until)&&Time.time<until)return;
         if(safe.Count>64)safe.Clear();
         safe[target]=Time.time+6;
         if(Active){if(Caught!=null)Caught(target);}

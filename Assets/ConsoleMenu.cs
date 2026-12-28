@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class ConsoleMenu : MonoBehaviour
@@ -360,7 +360,7 @@ public class ConsoleMenu : MonoBehaviour
 #endif
     void Update(){
         if(hill)hill.enabled=mainScene&&currentCamera&&currentCamera.enabled&&currentCamera.name=="CameraMenu"&&!PhotonMenu.Opened;
-        if(inTransit)return;
+        if(inTransit||ConsolePad.Loading)return;
         if(PhotonMenu.Opened || PhotonMenu.LastFrame==Time.frameCount||ConsolePad.MenuFrame==Time.frameCount)return;
         string scene=SceneManager.GetActiveScene().name;
         if(mainScene && page!=2){
@@ -435,7 +435,7 @@ public class ConsoleMenu : MonoBehaviour
             GUI.Box(new Rect(Screen.width*.5f-112,Screen.height*.82f,224,34),travel==null?"Loading...":"Loading    "+Mathf.Clamp(Mathf.RoundToInt(travel.progress*100f/.9f),0,100)+"%");
             return;
         }
-        if(PhotonMenu.Opened)return;
+        if(PhotonMenu.Opened||ConsolePad.Loading)return;
         if(mainScene&&page!=2){
             DrawProfile();DrawMarker();
 #if UNITY_PS3 && !UNITY_EDITOR

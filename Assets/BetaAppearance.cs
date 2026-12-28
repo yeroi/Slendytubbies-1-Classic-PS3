@@ -1,10 +1,11 @@
-using UnityEngine;
+﻿using UnityEngine;
 using System.Collections.Generic;
 public sealed class BetaAppearance: MonoBehaviour {
     string alias;
     int last=-1;
     GameObject hat;
-    Renderer originalHat;
+    Renderer originalHat,faceMesh;
+    Transform headBone;
     bool useOriginal,visible=true;
     GUIStyle font;
     bool preview;
@@ -77,6 +78,8 @@ public sealed class BetaAppearance: MonoBehaviour {
         if(last==code)return;
         last=code;int[] s=BetaSkin.Decode(code);
         Transform rig=transform.Find("multiplayertubby");if(!rig)return;
+        if(!headBone)foreach(var joint in rig.GetComponentsInChildren<Transform>(true))
+            if(joint.name=="Bip001 Head"){headBone=joint;break;}
         if(original.Count==0)foreach(var r in rig.GetComponentsInChildren<SkinnedMeshRenderer>(true))original[r]=r.sharedMaterials;
         Release();
         var body=Mat(BetaSkin.Palette[s[0]],null,false);
@@ -86,6 +89,7 @@ public sealed class BetaAppearance: MonoBehaviour {
         var screen=Mat(BetaSkin.Palette[s[2]],s[6]==0?null:Resources.Load<Texture2D>("Perfil/"+(s[6]==1?"TV_0":"TV_2")),false);
         foreach(var pair in original){
             var r=pair.Key;if(!r)continue;
+            if(r.name=="headmesh")faceMesh=r;
             if(r.name=="Cylinder002"){
                 originalHat=r;
                 useOriginal=s[3]==0;
@@ -136,13 +140,21 @@ public sealed class BetaAppearance: MonoBehaviour {
     void OnGUI(){
         if(preview||string.IsNullOrEmpty(alias)||ConsolePad.Blocked||Event.current.type!=EventType.Repaint)return;
         Camera c=Player.View;if(!c||!c.enabled)return;
-        Vector3 p=transform.position+Vector3.up*1.62f;
+        Vector3 p=headBone?headBone.position:transform.position+Vector3.up*1.30f;
+        if(faceMesh && faceMesh.enabled){
+            Bounds b=faceMesh.bounds;
+            if(b.size.y>.05f&&b.size.y<1.6f){p=b.center;p.y=b.max.y;}
+            else if(headBone)p.y+=.32f;
+        }else if(headBone)p.y+=.32f;
+        if(originalHat && originalHat.enabled)p.y=Mathf.Max(p.y,originalHat.bounds.max.y);
+        if(hat && hat.activeInHierarchy)p.y=Mathf.Max(p.y,hat.transform.position.y+.38f);
         Vector3 screen=c.WorldToScreenPoint(p);
         int range=ConsoleMenu.NameRange;
         if(screen.z<.3f||(range>0&&(transform.position-c.transform.position).sqrMagnitude>range*range)||Physics.Linecast(c.transform.position,p,1,QueryTriggerInteraction.Ignore))return;
         if(font==null){font=new GUIStyle(GUI.skin.label);font.font=Resources.Load<Font>("ST3Lobby/LD SLENDER");font.alignment=TextAnchor.MiddleCenter;font.richText=false;}
         font.fontSize=Mathf.RoundToInt(Mathf.Clamp(Screen.height/30f,18,42));
-        Rect r=new Rect(screen.x-170,Screen.height-screen.y-38,340,56);
+        float height=font.fontSize*1.35f;
+        Rect r=new Rect(Mathf.Round(screen.x)-169,Mathf.Round(Screen.height-screen.y-height-5),340,height);
         font.normal.textColor=Color.black;GUI.Label(r,alias,font);r.y-=2;r.x-=1;
         font.normal.textColor=Color.white;GUI.Label(r,alias,font);
     }

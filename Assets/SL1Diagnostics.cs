@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using UnityEngine;
@@ -12,10 +12,7 @@ public sealed class SL1Diagnostics : MonoBehaviour {
     int frames,spikes,gc,errors,warnings;
     string fileName,status="",line="",details="",scene="",session;
     public static SL1Diagnostics Instance;
-#if UNITY_PS3 && !UNITY_EDITOR
-    [DllImport("SL1Profile",EntryPoint="SL1Memory")]
-    static extern int Memory(int free);
-#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
     [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr process,out long created,out long ended,out long kernel,out long user);
     long cpuLast;
@@ -28,21 +25,19 @@ public sealed class SL1Diagnostics : MonoBehaviour {
         if(kind==LogType.Warning)warnings++;
         if(kind==LogType.Error||kind==LogType.Assert||kind==LogType.Exception)errors++;
     }
+#if UNITY_PS3 && !UNITY_EDITOR
+    [DllImport("LocalTrace")] static extern int TraceBegin(int edition,int day,int clock);
+    [DllImport("LocalTrace")] static extern int TraceLine(IntPtr p,int size);
+#endif
     string OpenPath(){
         string folder="";
 #if UNITY_PS3 && !UNITY_EDITOR
-        for(int i=0;i<8;i++){
-            string usb="/dev_usb00"+i;
-            if(!Directory.Exists(usb))continue;
-            try{
-                folder=usb+"/Slendytubbies/"+edition;
-                Directory.CreateDirectory(folder);
-                string target=folder+"/"+session+".txt";
-                using(File.Open(target,FileMode.Append,FileAccess.Write,FileShare.Read)){}
-                status="USB 00"+i+" / "+session+".txt";return target;
-            }catch(Exception){}
-        }
-        status="No writable USB - insert one and toggle to retry";return null;
+        DateTime t=DateTime.UtcNow;
+        int port=TraceBegin(edition=="Classic"?0:1,t.Year*10000+t.Month*100+t.Day,t.Hour*10000+t.Minute*100+t.Second);
+        if(port<0){status="Log unavailable";return null;}
+        string filename="Test-"+edition+"-"+t.ToString("yyyyMMdd-HHmmss")+".txt";
+        status=(port==8?"HDD tmp":"USB 00"+port)+" / "+filename;
+        return filename;
 #else
         folder=Path.Combine(Path.Combine(Application.persistentDataPath,"Slendytubbies"),edition);
         Directory.CreateDirectory(folder);
@@ -54,9 +49,18 @@ public sealed class SL1Diagnostics : MonoBehaviour {
         if(string.IsNullOrEmpty(fileName))return;
         try{
             float now=Time.realtimeSinceStartup;
+#if UNITY_PS3 && !UNITY_EDITOR
+            byte[] buf=System.Text.Encoding.UTF8.GetBytes(now.ToString("0.000")+"s "+text+"\n");
+            IntPtr mem=Marshal.AllocHGlobal(buf.Length);
+            try{
+                Marshal.Copy(buf,0,mem,buf.Length);
+                if(TraceLine(mem,buf.Length)!=0){status="Write failed - toggle to retry";fileName=null;}
+            }finally{Marshal.FreeHGlobal(mem);}
+#else
             using(var output=new StreamWriter(fileName,true)){
                 output.WriteLine(now.ToString("0.000")+"s "+text);
             }
+#endif
             previousWrite=(Time.realtimeSinceStartup-now)*1000;
         }catch(Exception){status="Write failed - toggle to retry";fileName=null;}
     }
@@ -74,16 +78,12 @@ public sealed class SL1Diagnostics : MonoBehaviour {
     void Sample(float now){
         float dt=now-begin;
         if(dt<=0||frames==0)return;
-        long total=-1,free=-1;
-#if UNITY_PS3 && !UNITY_EDITOR
-        try{ total=Memory(0);free=Memory(1); }catch(Exception){}
-#endif
         int collections=GC.CollectionCount(0);
         string hint=collections>gc?"GC occurred":peak>50?"Slow frame":"";
         line=(frames/dt).ToString("0.0")+" FPS    "+Cpu(dt)+"    Avg "+(dt*1000/frames).ToString("0.0")+" ms    Peak "+peak.ToString("0.0")+" ms    >50ms "+spikes;
         details="Managed "+MB(GC.GetTotalMemory(false));
-        if(total>0&&free>=0)details+="    PS3 pool free "+MB(free)+" / "+MB(total);
-        else details+="    Unity allocated "+MB(Profiler.GetTotalAllocatedMemory()>0?Profiler.GetTotalAllocatedMemory():-1L);
+        long allocated=Profiler.GetTotalAllocatedMemory();
+        details+="    Unity allocated "+MB(allocated>0?allocated:-1L);
         details+="    "+hint;
         string net=PhotonMenu.Cloud==null?"-":PhotonMenu.Cloud.State.ToString();
         Record(scene+" "+net+" "+line+" "+details+" GC="+(collections-gc)+" warnings="+warnings+" errors="+errors+" lastWriteMs="+previousWrite.ToString("0.0"));
@@ -94,7 +94,7 @@ public sealed class SL1Diagnostics : MonoBehaviour {
         active=true;Application.logMessageReceived+=Count;
         try{fileName=OpenPath();}catch(Exception){fileName=null;status="Log unavailable";}
         scene=SceneManager.GetActiveScene().name;
-        Record("BEGIN Slendytubbies "+edition+" 1.0.1 "+(ConsoleMenu.Optimized?"Optimized":"Standard")+" UTC "+DateTime.UtcNow.ToString("s")+" "+scene+" "+Screen.width+"x"+Screen.height+"; CPU n/a means unavailable; frame times include rendering and waits.");
+        Record("BEGIN Slendytubbies "+edition+" 1.0.2 "+(ConsoleMenu.Optimized?"Optimized":"Standard")+" UTC "+DateTime.UtcNow.ToString("s")+" "+scene+" "+Screen.width+"x"+Screen.height+"; CPU n/a means unavailable; frame times include rendering and waits.");
         begin=last=Time.realtimeSinceStartup;peak=0;frames=spikes=0;gc=GC.CollectionCount(0);Cpu(0);
     }
     void StopLog(){
