@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class ConsoleMenu : MonoBehaviour
@@ -193,7 +193,7 @@ public class ConsoleMenu : MonoBehaviour
         Rect r=ProfileRect();
         profileStyle.fontSize=Mathf.RoundToInt(r.height*.85f);
         profileStyle.normal.textColor=Color.white;
-        if(GUI.Button(r,"Customize",profileStyle)){choice=profileIndex;marker=true;PhotonMenu.OpenProfile();}
+        if(PadPointer.Button(r,"Customize",profileStyle)){choice=profileIndex;marker=true;PhotonMenu.OpenProfile();}
     }
     void RefreshButtons(){
         if(currentCamera&&currentCamera.enabled)return;
@@ -419,7 +419,7 @@ public class ConsoleMenu : MonoBehaviour
             GUI.DrawTexture(r,Texture2D.whiteTexture);
             GUI.color=i==selection?Color.black:Color.white;
             GUI.Label(new Rect(r.x+14,r.y+4,575,34),rows[i],style);
-            if(GUI.Button(r,"",GUIStyle.none))hit=i;
+            if(PadPointer.Button(r,"",GUIStyle.none))hit=i;
         }
         GUI.color=Color.white;style.fontStyle=FontStyle.Normal;style.fontSize=17;
         GUI.Label(new Rect(180,Mathf.Max(270,120+46*rows.Length),604,160),details,style);

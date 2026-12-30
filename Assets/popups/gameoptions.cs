@@ -72,7 +72,7 @@ public class optionsMenu : MonoBehaviour {
          GUI.Label(new Rect(Screen.width/2-150,Screen.height/2-100,300,300),"Graphics");
          fullscreen = GUI.Toggle(new Rect(Screen.width/2-150, Screen.height/2-80, 200, 30), fullscreen, "Fullscreen");
 
-         if(GUI.Button(new Rect(Screen.width/2-60,Screen.height/2+110,120,30),"Close")){
+         if(PadPointer.Button(new Rect(Screen.width/2-60,Screen.height/2+110,120,30),"Close")){
           showMenu = false;
           saveSettings();
          }

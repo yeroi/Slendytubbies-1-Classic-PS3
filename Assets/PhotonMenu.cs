@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Collections.Generic;
@@ -353,14 +353,14 @@ public class PhotonMenu : MonoBehaviour {
         if(!active)Fill(rect,new Color(.22f,.22f,.22f));
         style.fontSize=24;
         if(reload&&refresh){
-            bool hit=GUI.Button(rect,"",style);
+            bool hit=PadPointer.Button(rect,"",style);
             GUI.DrawTexture(new Rect(x+8,y+7,18,18),refresh);
             Text(x+30,y,w-31,s,15,paper,true);
             return hit;
         }
         GUIContent content=new GUIContent(s);
         while(style.fontSize>15 && style.CalcSize(content).x>w-2)style.fontSize--;
-        return GUI.Button(rect,content,style);
+        return PadPointer.Button(rect,content,style);
     }
     static string Short(string value,int maxChars){
         return value.Length<=maxChars?value:value.Substring(0,maxChars-2)+"..";
@@ -417,7 +417,7 @@ public class PhotonMenu : MonoBehaviour {
             int x=62+i*112;
             Rect card=new Rect(x,291,104,94);
             if(i==lighting)Fill(new Rect(x-3,288,110,100),selected==2?Color.white:new Color(.83f,.05f,.04f));
-            if(GUI.Button(card,GUIContent.none,GUIStyle.none)){selected=2;lighting=i;}
+            if(PadPointer.Button(card,GUIContent.none,GUIStyle.none)){selected=2;lighting=i;}
             if(previews[i]) GUI.DrawTexture(card,previews[i]);
             else Text(x,319,104,DirectPhoton.Times[i],15,paper,true);
             if(i!=lighting)Fill(card,new Color(0,0,0,.39f));
