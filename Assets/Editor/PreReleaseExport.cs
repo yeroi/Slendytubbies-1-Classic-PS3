@@ -3,6 +3,16 @@ using UnityEngine;
 using System.IO;
 using System.Linq;
 public static class PreReleaseExport {
+    public static void Optimized(){
+        const string marker="Assets/Resources/SL1Optimized.txt";
+        if(File.Exists(marker)||File.Exists(marker+".meta"))throw new System.Exception("Existing optimization marker.");
+        try{
+            File.WriteAllText(marker,"optimized");
+            AssetDatabase.ImportAsset(marker,ImportAssetOptions.ForceSynchronousImport);
+            if(!Resources.Load<TextAsset>("SL1Optimized"))throw new System.Exception("Missing optimization marker.");
+            PS3();
+        }finally{AssetDatabase.DeleteAsset(marker);}
+    }
     public static void PS3(){
 #if !SL_PRERELEASE
         throw new System.Exception("Enable the pre-release controller cursor and restart Unity first.");
